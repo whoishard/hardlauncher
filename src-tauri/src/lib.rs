@@ -1,0 +1,66 @@
+//! Hard Launcher — proceso principal en Rust (reemplaza a electron/main.js).
+//!
+//! Migración por etapas: el renderer (React) sigue llamando a
+//! `window.hardLauncher.*` y el puente (src/renderer/tauriBridge.js) manda todo
+//! al comando `ipc` de este crate, que despacha por nombre de canal igual que
+//! los `ipcMain.handle(...)` de Electron. Los canales que todavía no se
+//! migraron devuelven un error claro (ver `ipc::dispatch`).
+
+mod dragdrop;
+mod ipc;
+mod system;
+mod tray;
+mod windows;
+
+use std::sync::atomic::AtomicBool;
+use std::time::Instant;
+
+use tauri::Manager;
+
+/// Estado compartido de la app.
+pub struct AppState {
+    /// `true` cuando se está saliendo DE VERDAD (menú de bandeja → Salir,
+    /// `app:quit`). Mientras sea `false`, cerrar la ventana principal solo la
+    /// manda a la bandeja (mismo comportamiento que `isQuittingApp` en Electron).
+    pub quitting: AtomicBool,
+    /// Evita revelar la ventana principal más de una vez.
+    pub main_revealed: AtomicBool,
+    /// Momento de arranque, para respetar el tiempo mínimo del splash.
+    pub started_at: Instant,
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // Debe ir primero: si ya hay un launcher abierto, el segundo intento
+        // solo trae al frente la ventana del primero (como 'second-instance').
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_main(app);
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .manage(AppState {
+            quitting: AtomicBool::new(false),
+            main_revealed: AtomicBool::new(false),
+            started_at: Instant::now(),
+        })
+        .manage(dragdrop::DroppedPaths::default())
+        .invoke_handler(tauri::generate_handler![ipc::ipc, dragdrop::read_dropped_file])
+        .setup(|app| {
+            let handle = app.handle();
+            windows::create_splash(handle)?;
+            windows::create_main(handle)?;
+            tray::create(handle)?;
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("no se pudo iniciar Hard Launcher")
+        .run(|app, event| {
+            // Cinturón y tirantes: si por cualquier camino la app empieza a
+            // salir, se marca como salida real para que el handler de cierre de
+            // la ventana principal no la intercepte.
+            if let tauri::RunEvent::ExitRequested { .. } = event {
+                app.state::<AppState>()
+                    .quitting
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
+}

@@ -1,3 +1,6 @@
+// Debe ir primero: define window.hardLauncher antes de que cualquier módulo
+// (store, vistas) lo use al importarse. Solo hace algo dentro de Tauri.
+import './tauriBridge.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
