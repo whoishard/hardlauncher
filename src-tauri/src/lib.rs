@@ -6,10 +6,20 @@
 //! los `ipcMain.handle(...)` de Electron. Los canales que todavía no se
 //! migraron devuelven un error claro (ver `ipc::dispatch`).
 
+mod download;
 mod dragdrop;
+mod instances;
 mod ipc;
+mod java;
+mod launcher;
+mod loaders;
+mod paths;
+mod settings;
+mod state;
+mod store;
 mod system;
 mod tray;
+mod versions;
 mod windows;
 
 use std::sync::atomic::AtomicBool;
@@ -37,6 +47,7 @@ pub fn run() {
             tray::show_main(app);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             quitting: AtomicBool::new(false),
             main_revealed: AtomicBool::new(false),
@@ -46,6 +57,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![ipc::ipc, dragdrop::read_dropped_file])
         .setup(|app| {
             let handle = app.handle();
+            let dirs = paths::Dirs::resolve(handle)?;
+            let core = state::Core::new(dirs, state::Endpoints::default())?;
+            if let Err(e) = instances::migrate_legacy_folders(&core) {
+                eprintln!("No se pudieron migrar las carpetas de instancias: {e}");
+            }
+            app.manage(core);
             windows::create_splash(handle)?;
             windows::create_main(handle)?;
             tray::create(handle)?;

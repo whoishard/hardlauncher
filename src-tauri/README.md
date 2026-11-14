@@ -37,11 +37,30 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | Etapa | Estado |
 | --- | --- |
 | 1. Base Tauri, ventanas, splash, bandeja, puente, drag & drop | listo |
-| 2. Núcleo del juego (versiones, Java, descargas, lanzamiento) | pendiente |
+| 2. Núcleo del juego (versiones, Java, descargas, loaders, lanzamiento, ajustes, instancias) | listo (ver notas) |
 | 3. Cuentas | pendiente |
 | 4. Modrinth y modpacks | pendiente |
 | 5. Importadores y mundos | pendiente |
 | 6. Extras (ping, Discord RPC, updater, presencia, menú de bandeja propio) | pendiente |
+
+### Notas de la etapa 2
+
+- Comparte datos con la versión Electron: mismas carpetas (`config/`, `game/`,
+  `runtimes/`, `instances/`) y mismos `.json`. La carpeta se detecta sola
+  (`hard-launcher` o `Hard Launcher` dentro de la carpeta de configuración del
+  sistema); `HARD_LAUNCHER_DATA_DIR` la fuerza.
+- `game:launch` con cuenta **premium** falla con un mensaje claro si el token
+  venció: la renovación y el login de Microsoft llegan en la etapa 3.
+- Los efectos secundarios de `settings:update` (Discord, ícono por color de
+  acento, "iniciar con el sistema") y el estado de Discord al jugar se migran
+  en la etapa 6; el valor sí se guarda.
+- Mejoras respecto al JS: el classpath sale en el orden del JSON de la versión
+  (antes dependía de qué descarga terminaba primero) y las reglas `os: osx`
+  ahora sí aplican en macOS.
+- Tests: `cargo test --lib` (servidor HTTP local para descargas, loaders y Java;
+  lanzamiento real con un `java` de mentira). Los argumentos de lanzamiento se
+  comparan contra los que arma `src/core/launcher.js`:
+  `node scripts/golden-launch.cjs` regenera `src-tauri/tests/golden/`.
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.

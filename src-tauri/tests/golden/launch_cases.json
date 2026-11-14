@@ -1,0 +1,2073 @@
+{
+  "generatedBy": "scripts/golden-launch.cjs",
+  "platform": "linux",
+  "cases": [
+    {
+      "name": "vanilla moderno, offline, ajustes globales",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "vanilla moderno, premium, memoria y JVM propios",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": true,
+        "fullscreen": true,
+        "customMemory": true,
+        "customJvmArgs": true,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "p",
+        "type": "premium",
+        "username": "Prem",
+        "uuid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "accessToken": "ms-token",
+        "xuid": "123",
+        "clientId": "cid"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms512M",
+          "-Xmx2048M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-XX:+UseG1GC",
+          "-Dfoo=bar",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Prem",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          "--accessToken",
+          "ms-token",
+          "--clientId",
+          "cid",
+          "--xuid",
+          "123",
+          "--userType",
+          "msa",
+          "--versionType",
+          "release",
+          "--width",
+          "1280",
+          "--height",
+          "720"
+        ],
+        "fullscreen": true,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "versión vieja con minecraftArguments",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.8.9",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userType ${user_type} --versionType ${version_type}"
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.8.9",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "directConnect con quick play, puerto no estándar",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": {
+        "host": "mc.example.com",
+        "port": 25570
+      },
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480",
+          "--quickPlayPath",
+          "${quickPlayPath}",
+          "--quickPlayMultiplayer",
+          "mc.example.com:25570"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "directConnect con puerto por defecto",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": {
+        "host": "arefy.net",
+        "port": 25565
+      },
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480",
+          "--quickPlayPath",
+          "${quickPlayPath}",
+          "--quickPlayMultiplayer",
+          "arefy.net"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "directConnect en versión vieja usa --server/--port",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userType ${user_type} --versionType ${version_type}"
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": {
+        "host": "arefy.net"
+      },
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--server",
+          "arefy.net",
+          "--port",
+          "25565"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "quick play singleplayer",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": "Mi Mundo",
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480",
+          "--quickPlayPath",
+          "${quickPlayPath}",
+          "--quickPlaySingleplayer",
+          "Mi Mundo"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": true,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "quick play singleplayer en versión vieja",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userType ${user_type} --versionType ${version_type}"
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": "Mi Mundo",
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "net.minecraft.client.main.Main",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "forge: perfil pisa main class, suma args y reemplaza librerías",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "forge",
+        "loaderVersion": "47.2.0",
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": {
+        "mainClass": "cpw.mods.bootstraplauncher.BootstrapLauncher",
+        "arguments": {
+          "jvm": [
+            "-DignoreList=bootstraplauncher,${version_name}.jar",
+            "-DlibraryDirectory=${library_directory}",
+            "-DlegacyClassPath=${classpath}"
+          ],
+          "game": [
+            "--launchTarget",
+            "forgeclient",
+            "--fml.forgeVersion",
+            "47.2.0"
+          ]
+        }
+      },
+      "loaderLibraries": [
+        "/g/libraries/org/ow2/asm/asm/9.5/asm-9.5.jar",
+        "/g/libraries/net/minecraftforge/fmlloader/1.20.1-47.2.0/fmlloader-1.20.1-47.2.0.jar"
+      ],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.5/asm-9.5.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/g/libraries/net/minecraftforge/fmlloader/1.20.1-47.2.0/fmlloader-1.20.1-47.2.0.jar",
+          "-DignoreList=bootstraplauncher,1.20.1.jar",
+          "-DlibraryDirectory=/g/libraries",
+          "-DlegacyClassPath=/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.5/asm-9.5.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/g/libraries/net/minecraftforge/fmlloader/1.20.1-47.2.0/fmlloader-1.20.1-47.2.0.jar",
+          "cpw.mods.bootstraplauncher.BootstrapLauncher",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480",
+          "--launchTarget",
+          "forgeclient",
+          "--fml.forgeVersion",
+          "47.2.0"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "fabric: main class y librerías extra",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "fabric",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "net.minecraft.client.main.Main",
+        "javaVersion": {
+          "component": "java-runtime-gamma"
+        },
+        "arguments": {
+          "jvm": [
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "osx"
+                  }
+                }
+              ],
+              "value": [
+                "-XstartOnFirstThread"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "name": "windows"
+                  }
+                }
+              ],
+              "value": "-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "os": {
+                    "arch": "x86"
+                  }
+                }
+              ],
+              "value": "-Xss1M"
+            },
+            "-Djava.library.path=${natives_directory}",
+            "-Dminecraft.launcher.brand=${launcher_name}",
+            "-Dminecraft.launcher.version=${launcher_version}",
+            "-cp",
+            "${classpath}"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "--version",
+            "${version_name}",
+            "--gameDir",
+            "${game_directory}",
+            "--assetsDir",
+            "${assets_root}",
+            "--assetIndex",
+            "${assets_index_name}",
+            "--uuid",
+            "${auth_uuid}",
+            "--accessToken",
+            "${auth_access_token}",
+            "--clientId",
+            "${clientid}",
+            "--xuid",
+            "${auth_xuid}",
+            "--userType",
+            "${user_type}",
+            "--versionType",
+            "${version_type}",
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_demo_user": true
+                  }
+                }
+              ],
+              "value": "--demo"
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_custom_resolution": true
+                  }
+                }
+              ],
+              "value": [
+                "--width",
+                "${resolution_width}",
+                "--height",
+                "${resolution_height}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "has_quick_plays_support": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayPath",
+                "${quickPlayPath}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_singleplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlaySingleplayer",
+                "${quickPlaySingleplayer}"
+              ]
+            },
+            {
+              "rules": [
+                {
+                  "action": "allow",
+                  "features": {
+                    "is_quick_play_multiplayer": true
+                  }
+                }
+              ],
+              "value": [
+                "--quickPlayMultiplayer",
+                "${quickPlayMultiplayer}"
+              ]
+            }
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": {
+        "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+        "extraLibraries": [
+          "/g/libraries/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar"
+        ]
+      },
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Xss1M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dminecraft.launcher.brand=Hard Launcher",
+          "-Dminecraft.launcher.version=1.0.0",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/g/libraries/net/fabricmc/fabric-loader/0.15.0/fabric-loader-0.15.0.jar",
+          "net.fabricmc.loader.impl.launch.knot.KnotClient",
+          "--username",
+          "Hard",
+          "--version",
+          "1.20.1",
+          "--gameDir",
+          "/inst/Test",
+          "--assetsDir",
+          "/g/assets",
+          "--assetIndex",
+          "5",
+          "--uuid",
+          "11111111-2222-3333-4444-555555555555",
+          "--accessToken",
+          "tok",
+          "--clientId",
+          "00000000-0000-0000-0000-000000000000",
+          "--xuid",
+          "0",
+          "--userType",
+          "legacy",
+          "--versionType",
+          "release",
+          "--width",
+          "854",
+          "--height",
+          "480"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    },
+    {
+      "name": "versión moderna sin -cp en el JSON (se agrega)",
+      "instance": {
+        "id": "i1",
+        "name": "Test",
+        "mcVersion": "1.20.1",
+        "versionType": "release",
+        "loader": "vanilla",
+        "loaderVersion": null,
+        "memoryMin": 512,
+        "memoryMax": 2048,
+        "jvmArgs": "-XX:+UseG1GC  -Dfoo=bar",
+        "resolutionWidth": 1280,
+        "resolutionHeight": 720,
+        "customWindow": false,
+        "fullscreen": false,
+        "customMemory": false,
+        "customJvmArgs": false,
+        "dir": "/inst/Test"
+      },
+      "account": {
+        "id": "offline-x",
+        "type": "offline",
+        "username": "Hard",
+        "uuid": "11111111-2222-3333-4444-555555555555",
+        "accessToken": "tok"
+      },
+      "settings": {
+        "defaultMemoryMin": 1024,
+        "defaultMemoryMax": 4096,
+        "defaultResolutionWidth": 854,
+        "defaultResolutionHeight": 480,
+        "defaultFullscreen": false
+      },
+      "details": {
+        "mainClass": "M",
+        "arguments": {
+          "jvm": [
+            "-Dx=1"
+          ],
+          "game": [
+            "--username",
+            "${auth_player_name}",
+            "${clave_desconocida}"
+          ]
+        }
+      },
+      "install": {
+        "classpath": [
+          "/g/versions/1.20.1/1.20.1.jar",
+          "/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar",
+          "/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+          "/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar"
+        ],
+        "nativesDir": "/g/versions/1.20.1/natives",
+        "assetsDir": "/g/assets",
+        "assetIndexId": "5",
+        "gameRoot": "/g"
+      },
+      "loaderProfile": null,
+      "loaderLibraries": [],
+      "fabric": null,
+      "directConnect": null,
+      "quickPlay": null,
+      "expected": {
+        "args": [
+          "-Xms1024M",
+          "-Xmx4096M",
+          "-Djava.library.path=/g/versions/1.20.1/natives",
+          "-Dx=1",
+          "-cp",
+          "/g/versions/1.20.1/1.20.1.jar:/g/libraries/org/ow2/asm/asm/9.3/asm-9.3.jar:/g/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/g/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+          "M",
+          "--username",
+          "Hard",
+          "${clave_desconocida}"
+        ],
+        "fullscreen": false,
+        "usedQuickPlaySingleplayer": false,
+        "cwd": "/inst/Test"
+      }
+    }
+  ]
+}

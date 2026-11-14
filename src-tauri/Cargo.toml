@@ -21,9 +21,22 @@ tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 # Solo para leer la RAM total (system:getTotalMemoryMB).
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+tokio = { version = "1.53.3", features = ["fs", "io-util", "process", "sync", "time", "macros", "rt-multi-thread"] }
+futures-util = "0.3.34"
+sha1 = "0.10.7"
+hex = "0.4.3"
+base64 = "0.23.1"
+flate2 = "1.1.11"
+sys-locale = "0.3.2"
+unicode-normalization = "0.1.26"
+fastrand = "2.5.0"
+uuid = { version = "1.20.0", features = ["v4"] }
+zip = { version = "4.2.0", default-features = false, features = ["deflate"] }
+tauri-plugin-dialog = "2.7.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "gzip"] }
 
 # Pensado para el menor consumo y el binario más chico: es el objetivo de la
 # migración, así que el perfil release va a fondo.
@@ -33,3 +46,6 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
