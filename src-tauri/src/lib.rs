@@ -6,13 +6,17 @@
 //! los `ipcMain.handle(...)` de Electron. Los canales que todavía no se
 //! migraron devuelven un error claro (ver `ipc::dispatch`).
 
+mod accounts;
 mod download;
+mod faces;
 mod dragdrop;
 mod instances;
 mod ipc;
 mod java;
 mod launcher;
 mod loaders;
+mod msauth;
+mod msauth_window;
 mod paths;
 mod settings;
 mod state;
@@ -58,11 +62,13 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             let dirs = paths::Dirs::resolve(handle)?;
-            let core = state::Core::new(dirs, state::Endpoints::default())?;
+            let core = state::Core::new(dirs, state::Endpoints::from_env())?;
             if let Err(e) = instances::migrate_legacy_folders(&core) {
                 eprintln!("No se pudieron migrar las carpetas de instancias: {e}");
             }
-            app.manage(core);
+            app.manage(core.clone());
+            // Calienta el caché de caras de las cuentas sin esperar al selector.
+            faces::prefetch_all(&core, &ipc::emitter(handle));
             windows::create_splash(handle)?;
             windows::create_main(handle)?;
             tray::create(handle)?;

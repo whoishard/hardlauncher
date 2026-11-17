@@ -362,25 +362,6 @@ pub fn migrate_legacy_folders(core: &Core) -> Result<(), String> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Cuentas (solo lectura; el login llega en el paso 3)
-// ---------------------------------------------------------------------------
-
-pub fn list_accounts(core: &Core) -> Result<Vec<Value>, String> {
-    Ok(core
-        .accounts
-        .get("accounts")?
-        .and_then(|v| v.as_array().cloned())
-        .unwrap_or_default())
-}
-
-pub fn active_account(core: &Core) -> Result<Option<Value>, String> {
-    let Some(active_id) = core.accounts.get("activeAccountId")?.filter(truthy) else {
-        return Ok(None);
-    };
-    Ok(list_accounts(core)?.into_iter().find(|a| a["id"] == active_id))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,19 +454,5 @@ mod tests {
         let after = list(&core).unwrap();
         assert!(after[0]["dir"].as_str().unwrap().ends_with("Mi Pack"));
         assert!(!old.exists() && core.dirs.instances.join("Mi Pack").is_dir());
-    }
-
-    #[test]
-    fn cuenta_activa() {
-        let (_tmp, core) = test_core();
-        assert!(active_account(&core).unwrap().is_none());
-        core.accounts
-            .update(|m| {
-                m.insert("accounts".into(), json!([{"id": "a", "username": "Hard"}, {"id": "b"}]));
-                m.insert("activeAccountId".into(), json!("a"));
-            })
-            .unwrap();
-        assert_eq!(active_account(&core).unwrap().unwrap()["username"], "Hard");
-        assert_eq!(list_accounts(&core).unwrap().len(), 2);
     }
 }

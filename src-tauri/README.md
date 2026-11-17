@@ -38,7 +38,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | --- | --- |
 | 1. Base Tauri, ventanas, splash, bandeja, puente, drag & drop | listo |
 | 2. Núcleo del juego (versiones, Java, descargas, loaders, lanzamiento, ajustes, instancias) | listo (ver notas) |
-| 3. Cuentas | pendiente |
+| 3. Cuentas (offline, login y renovación de Microsoft, skins, caras) | listo (ver notas) |
 | 4. Modrinth y modpacks | pendiente |
 | 5. Importadores y mundos | pendiente |
 | 6. Extras (ping, Discord RPC, updater, presencia, menú de bandeja propio) | pendiente |
@@ -49,8 +49,6 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
   `runtimes/`, `instances/`) y mismos `.json`. La carpeta se detecta sola
   (`hard-launcher` o `Hard Launcher` dentro de la carpeta de configuración del
   sistema); `HARD_LAUNCHER_DATA_DIR` la fuerza.
-- `game:launch` con cuenta **premium** falla con un mensaje claro si el token
-  venció: la renovación y el login de Microsoft llegan en la etapa 3.
 - Los efectos secundarios de `settings:update` (Discord, ícono por color de
   acento, "iniciar con el sistema") y el estado de Discord al jugar se migran
   en la etapa 6; el valor sí se guarda.
@@ -61,6 +59,22 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
   lanzamiento real con un `java` de mentira). Los argumentos de lanzamiento se
   comparan contra los que arma `src/core/launcher.js`:
   `node scripts/golden-launch.cjs` regenera `src-tauri/tests/golden/`.
+
+### Notas de la etapa 3
+
+- Login de Microsoft: ventana propia (500×650) con la página oficial; en cuanto
+  Microsoft redirige a la URL de retorno se corta la navegación y se toma el
+  `code`. La sesión de esa ventana se recuerda en `msauth-webview/` (en macOS la
+  guarda el sistema). Después: OAuth → Xbox Live → XSTS → Minecraft Services,
+  con soporte de Game Pass y mensajes claros para los errores de Xbox.
+- `msmcToken` se guarda con el mismo formato que msmc: las sesiones iniciadas en
+  Electron se renuevan acá sin volver a loguearse (y al revés).
+- `game:launch` renueva el token antes de lanzar si falta menos de una hora.
+- Caché de caras (`account-faces.json`) y precarga al arrancar. El reintento
+  rápido por `X-Storage-Type` de Crafatar no se portó: ya era código inerte.
+- Para probar sin Microsoft: en compilaciones de desarrollo,
+  `HARD_LAUNCHER_AUTH_TEST_BASE=http://127.0.0.1:PUERTO` manda todo el login a
+  un servidor local (en producción se ignora).
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.

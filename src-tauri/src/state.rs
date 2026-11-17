@@ -28,6 +28,17 @@ pub struct Endpoints {
     pub neoforge_versions: String,
     pub neoforge_maven: String,
     pub fabric_maven: String,
+    // --- Login de Microsoft / Minecraft ---
+    pub ms_authorize: String,
+    /// Dirección a la que Microsoft redirige con `?code=...` al terminar el login.
+    pub ms_redirect: String,
+    pub ms_token: String,
+    pub xbl_authenticate: String,
+    pub xsts_authorize: String,
+    pub mc_login: String,
+    pub mc_profile: String,
+    pub mc_entitlements: String,
+    pub xbox_profile: String,
 }
 
 impl Default for Endpoints {
@@ -43,7 +54,40 @@ impl Default for Endpoints {
             neoforge_versions: "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge".into(),
             neoforge_maven: "https://maven.neoforged.net/releases".into(),
             fabric_maven: "https://maven.fabricmc.net/".into(),
+            ms_authorize: "https://login.live.com/oauth20_authorize.srf".into(),
+            ms_redirect: "https://login.live.com/oauth20_desktop.srf".into(),
+            ms_token: "https://login.live.com/oauth20_token.srf".into(),
+            xbl_authenticate: "https://user.auth.xboxlive.com/user/authenticate".into(),
+            xsts_authorize: "https://xsts.auth.xboxlive.com/xsts/authorize".into(),
+            mc_login: "https://api.minecraftservices.com/authentication/login_with_xbox".into(),
+            mc_profile: "https://api.minecraftservices.com/minecraft/profile".into(),
+            mc_entitlements: "https://api.minecraftservices.com/entitlements/mcstore".into(),
+            xbox_profile: "https://profile.xboxlive.com/users/me/profile/settings".into(),
         }
+    }
+}
+
+impl Endpoints {
+    /// Solo en compilaciones de desarrollo: `HARD_LAUNCHER_AUTH_TEST_BASE=http://127.0.0.1:PUERTO`
+    /// manda todo el login a un servidor de pruebas local. En las de producción
+    /// esta variable se ignora por completo.
+    pub fn from_env() -> Self {
+        let mut ep = Self::default();
+        if cfg!(debug_assertions) {
+            if let Ok(base) = std::env::var("HARD_LAUNCHER_AUTH_TEST_BASE") {
+                let base = base.trim_end_matches('/');
+                ep.ms_authorize = format!("{base}/oauth/authorize");
+                ep.ms_redirect = format!("{base}/oauth20_desktop.srf");
+                ep.ms_token = format!("{base}/oauth/token");
+                ep.xbl_authenticate = format!("{base}/xbl");
+                ep.xsts_authorize = format!("{base}/xsts");
+                ep.mc_login = format!("{base}/mc/login");
+                ep.mc_profile = format!("{base}/mc/profile");
+                ep.mc_entitlements = format!("{base}/mc/entitlements");
+                ep.xbox_profile = format!("{base}/xbox/profile");
+            }
+        }
+        ep
     }
 }
 
@@ -58,6 +102,7 @@ pub struct Core {
     pub settings: JsonStore,
     pub instances: JsonStore,
     pub accounts: JsonStore,
+    pub faces: JsonStore,
     pub http: reqwest::Client,
     pub endpoints: Endpoints,
     pub running: Mutex<HashMap<String, Arc<RunningGame>>>,
@@ -70,6 +115,7 @@ impl Core {
             settings: JsonStore::new(dirs.config.join("settings.json")),
             instances: JsonStore::new(dirs.config.join("instances.json")),
             accounts: JsonStore::new(dirs.config.join("accounts.json")),
+            faces: JsonStore::new(dirs.config.join("account-faces.json")),
             http: download::new_client()?,
             endpoints,
             running: Mutex::new(HashMap::new()),

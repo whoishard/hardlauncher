@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::state::{Core, Emit};
-use crate::{instances, launcher, loaders, settings, system, versions};
+use crate::{accounts, faces, instances, launcher, loaders, msauth, msauth_window, settings, system, versions};
 
 #[tauri::command]
 pub async fn ipc(app: AppHandle, channel: String, args: Vec<Value>) -> Result<Value, String> {
@@ -27,7 +27,7 @@ fn core(app: &AppHandle) -> Arc<Core> {
 }
 
 /// Emisor de eventos hacia el renderer (mismo nombre que usaba `webContents.send`).
-fn emitter(app: &AppHandle) -> Emit {
+pub fn emitter(app: &AppHandle) -> Emit {
     let app = app.clone();
     Arc::new(move |event, payload| {
         let _ = app.emit(event, payload);
@@ -119,9 +119,48 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
         "versions:list" => versions::get_version_manifest(&core(app)).await,
         "loaders:list" => loaders::list_loader_versions(&core(app), str_arg(args, 0)?, str_arg(args, 1)?).await,
 
-        // ---------- Cuentas (solo lectura; login en el paso 3) ----------
-        "auth:listAccounts" => Ok(Value::Array(instances::list_accounts(&core(app))?)),
-        "auth:getActive" => Ok(instances::active_account(&core(app))?.unwrap_or(Value::Null)),
+        // ---------- Cuentas ----------
+        "auth:listAccounts" => Ok(Value::Array(accounts::list(&core(app))?)),
+        "auth:getActive" => Ok(accounts::active(&core(app))?.unwrap_or(Value::Null)),
+        "auth:setActive" => Ok(accounts::set_active(&core(app), str_arg(args, 0)?)?.unwrap_or(Value::Null)),
+        "auth:removeAccount" => Ok(Value::Bool(accounts::remove(&core(app), str_arg(args, 0)?)?)),
+        "auth:createOffline" => {
+            let skin = args.get(1).and_then(Value::as_str);
+            accounts::create_offline(&core(app), str_arg(args, 0)?, skin)
+        }
+        "auth:updateSkin" => {
+            accounts::update_skin(&core(app), str_arg(args, 0)?, args.get(1).and_then(Value::as_str))
+        }
+        "auth:loginMicrosoft" => {
+            let core = core(app);
+            let code = msauth_window::get_code(app, &core).await?;
+            let account = msauth::login_with_code(&core, &code).await?;
+            accounts::save(&core, &account)?;
+            let _ = app.emit("auth:accountsChanged", Value::Null);
+            Ok(account)
+        }
+        "auth:pickSkinFile" => {
+            let dialog = app.dialog().clone();
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                dialog
+                    .file()
+                    .set_title("Selecciona tu skin de Minecraft (PNG)")
+                    .add_filter("Skin de Minecraft", &["png"])
+                    .blocking_pick_file()
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(Value::Null) };
+            let bytes = tokio::fs::read(&path).await.map_err(|e| format!("No se pudo leer la skin: {e}"))?;
+            Ok(Value::String(format!(
+                "data:image/png;base64,{}",
+                base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)
+            )))
+        }
+        "auth:getFace" => {
+            let remote = args.get(1).and_then(Value::as_str).unwrap_or_default();
+            faces::get_face(&core(app), args.first().and_then(Value::as_str).unwrap_or_default(), remote, &emitter(app))
+        }
 
         // ---------- Juego ----------
         "game:launch" => game_launch(app, args).await,
@@ -145,16 +184,16 @@ async fn game_launch(app: &AppHandle, args: &[Value]) -> Result<Value, String> {
     let core = core(app);
     let instance_id = str_arg(args, 0)?;
     let instance = instances::require(&core, instance_id)?;
-    let account = instances::active_account(&core)?
+    let mut account = accounts::active(&core)?
         .ok_or_else(|| "No hay ninguna cuenta activa seleccionada.".to_string())?;
     instances::update(&core, instance_id, &json!({ "lastPlayed": now_ms() }))?;
 
-    // La renovación del token de Microsoft se migra en el paso 3.
-    if account["type"] == "premium" {
-        let expires = account["expiresAt"].as_u64().unwrap_or(0);
-        if expires == 0 || now_ms() > expires.saturating_sub(60 * 60 * 1000) {
-            return Err("La sesión de Microsoft de esta cuenta venció y la renovación automática todavía no está migrada a Rust (paso 3). Vuelve a iniciar sesión o usa la versión Electron una vez.".into());
-        }
+    // Se renueva ANTES de lanzar si falta poco para que venza: un token vencido
+    // hace que el juego abra pero no pueda entrar a servidores.
+    if msauth::needs_refresh(&account) {
+        account = msauth::refresh(&core, &account).await?;
+        accounts::save(&core, &account)?;
+        let _ = app.emit("auth:accountsChanged", Value::Null);
     }
 
     let direct = args.get(1).filter(|v| v.is_object()).cloned();

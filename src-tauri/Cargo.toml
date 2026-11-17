@@ -37,6 +37,7 @@ uuid = { version = "1.20.0", features = ["v4"] }
 zip = { version = "4.2.0", default-features = false, features = ["deflate"] }
 tauri-plugin-dialog = "2.7.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "gzip"] }
+md-5 = "0.10"
 
 # Pensado para el menor consumo y el binario más chico: es el objetivo de la
 # migración, así que el perfil release va a fondo.
