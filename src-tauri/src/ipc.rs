@@ -15,7 +15,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::state::{Core, Emit};
-use crate::{accounts, faces, instances, launcher, loaders, msauth, msauth_window, settings, system, versions};
+use crate::{accounts, archive, content, faces, instances, launcher, loaders, msauth, msauth_window, settings, system, versions};
 
 #[tauri::command]
 pub async fn ipc(app: AppHandle, channel: String, args: Vec<Value>) -> Result<Value, String> {
@@ -40,6 +40,56 @@ fn str_arg(args: &[Value], i: usize) -> Result<&str, String> {
 
 fn to_value<T: serde::Serialize>(v: T) -> Result<Value, String> {
     serde_json::to_value(v).map_err(|e| e.to_string())
+}
+
+/// Diálogo de archivos (bloqueante, en un hilo aparte).
+async fn pick_files(
+    app: &AppHandle,
+    title: &str,
+    filters: Vec<(&'static str, Vec<&'static str>)>,
+    start_dir: Option<std::path::PathBuf>,
+    multiple: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    let dialog = app.dialog().clone();
+    let title = title.to_string();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let mut builder = dialog.file().set_title(title);
+        for (name, exts) in &filters {
+            builder = builder.add_filter(*name, exts);
+        }
+        if let Some(dir) = start_dir {
+            builder = builder.set_directory(dir);
+        }
+        if multiple {
+            builder.blocking_pick_files().unwrap_or_default()
+        } else {
+            builder.blocking_pick_file().into_iter().collect()
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(picked.into_iter().filter_map(|p| p.into_path().ok()).collect())
+}
+
+const ARCHIVE_FILTERS: [(&str, &[&str]); 1] = [("Instancias y modpacks (.zip, .mrpack, .hlpack)", &["zip", "mrpack", "hlpack"])];
+
+fn archive_filters() -> Vec<(&'static str, Vec<&'static str>)> {
+    ARCHIVE_FILTERS.iter().map(|(n, e)| (*n, e.to_vec())).collect()
+}
+
+fn opt_str_arg(args: &[Value], i: usize) -> Option<&str> {
+    args.get(i).and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+fn archive_title(path: &std::path::Path) -> String {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let lower = name.to_lowercase();
+    for ext in [".zip", ".mrpack", ".hlpack"] {
+        if lower.ends_with(ext) {
+            return name[..name.len() - ext.len()].to_string();
+        }
+    }
+    name
 }
 
 async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Value, String> {
@@ -118,6 +168,127 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
         // ---------- Versiones y loaders ----------
         "versions:list" => versions::get_version_manifest(&core(app)).await,
         "loaders:list" => loaders::list_loader_versions(&core(app), str_arg(args, 0)?, str_arg(args, 1)?).await,
+
+        // ---------- Modrinth y contenido de instancias ----------
+        "modrinth:search" => core(app).modrinth.search(args.first().unwrap_or(&Value::Null)).await,
+        "modrinth:project" => core(app).modrinth.get_project(str_arg(args, 0)?, false).await,
+        "modrinth:versions" => {
+            let p = args.get(1).unwrap_or(&Value::Null);
+            let versions = core(app)
+                .modrinth
+                .get_project_versions(str_arg(args, 0)?, p["mcVersion"].as_str(), p["loader"].as_str(), p["priority"] == true)
+                .await?;
+            Ok(Value::Array(versions))
+        }
+        "modrinth:categories" => core(app).modrinth.tag("category").await,
+        "modrinth:loaders" => core(app).modrinth.tag("loader").await,
+        "modrinth:gameVersions" => core(app).modrinth.tag("game_version").await,
+        "modrinth:installMod" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            let version = args.get(1).cloned().unwrap_or(Value::Null);
+            let entry = content::install_project_version(core(app), str_arg(args, 0)?.to_string(), version, progress, Default::default(), None).await?;
+            Ok(entry.unwrap_or(Value::Null))
+        }
+        "modrinth:toggleContent" => Ok(Value::Bool(content::toggle_content(
+            &core(app), str_arg(args, 0)?, str_arg(args, 1)?, args.get(2).and_then(Value::as_bool).unwrap_or(false),
+        )?)),
+        "modrinth:removeContent" => Ok(Value::Bool(content::remove_content(&core(app), str_arg(args, 0)?, str_arg(args, 1)?)?)),
+        "modrinth:refreshContentMeta" => content::refresh_content_meta(&core(app), str_arg(args, 0)?).await,
+        "modrinth:updateContent" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            Ok(content::update_content_item(&core(app), str_arg(args, 0)?, str_arg(args, 1)?, progress).await?.unwrap_or(Value::Null))
+        }
+        "modrinth:changeContentVersion" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            Ok(content::change_content_version(&core(app), str_arg(args, 0)?, str_arg(args, 1)?, str_arg(args, 2)?, progress).await?.unwrap_or(Value::Null))
+        }
+        "modrinth:updateAllContent" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            content::update_all_content(&core(app), str_arg(args, 0)?, progress).await
+        }
+        "modrinth:toggleContentFreeze" => content::toggle_content_freeze(
+            &core(app), str_arg(args, 0)?, str_arg(args, 1)?, args.get(2).and_then(Value::as_bool).unwrap_or(false),
+        ),
+        "modrinth:installModpack" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            let list = archive::import_archive(&core(app), std::path::Path::new(str_arg(args, 0)?), opt_str_arg(args, 1), progress).await?;
+            Ok(list.into_iter().next().unwrap_or(Value::Null))
+        }
+        "modrinth:installModpackFromVersion" => {
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            archive::install_modpack_from_version(&core(app), args.first().unwrap_or(&Value::Null), opt_str_arg(args, 1), progress).await
+        }
+        "modrinth:pickMrpackFile" => {
+            let filters = vec![("Modpacks (.mrpack, .zip)", vec!["mrpack", "zip"])];
+            let picked = pick_files(app, "Selecciona un modpack (.mrpack o .zip)", filters, None, false).await?;
+            Ok(picked.first().map(|p| Value::String(p.to_string_lossy().into_owned())).unwrap_or(Value::Null))
+        }
+        "modrinth:startInstallModpack" => {
+            let core = core(app);
+            let path = std::path::PathBuf::from(str_arg(args, 0)?);
+            let name = opt_str_arg(args, 1).map(str::to_owned);
+            let title = name.clone().unwrap_or_else(|| archive_title(&path));
+            let c = core.clone();
+            Ok(core.jobs.start(emitter(app), "archive", &title, move |report| async move {
+                archive::import_archive(&c, &path, name.as_deref(), report).await
+            }))
+        }
+        "modrinth:startInstallModpackFromVersion" => {
+            let core = core(app);
+            let version = args.first().cloned().unwrap_or(Value::Null);
+            let name = opt_str_arg(args, 1).map(str::to_owned);
+            let title = name.clone().or_else(|| version["name"].as_str().filter(|s| !s.is_empty()).map(str::to_owned)).unwrap_or_else(|| "Modpack".into());
+            let c = core.clone();
+            Ok(core.jobs.start(emitter(app), "modpack", &title, move |report| async move {
+                archive::install_modpack_from_version(&c, &version, name.as_deref(), report).await.map(|i| vec![i])
+            }))
+        }
+        "instances:get" => content::scan_instance_content(&core(app), str_arg(args, 0)?),
+        "instances:addLocalFiles" => {
+            let core = core(app);
+            let id = str_arg(args, 0)?;
+            let kind = opt_str_arg(args, 1);
+            let instance = instances::require(&core, id)?;
+            let dir = std::path::PathBuf::from(instance["dir"].as_str().unwrap_or_default()).join(content::folder_for_type(kind.unwrap_or("mod")));
+            std::fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear {}: {e}", dir.display()))?;
+            let filters = vec![("Mods y Resource Packs", vec!["jar", "zip"])];
+            let picked = pick_files(app, "Selecciona mods o resource packs para agregar", filters, Some(dir), true).await?;
+            let mut added = Vec::new();
+            for file in picked {
+                added.push(content::add_local_file(&core, id, &file, kind)?);
+            }
+            Ok(Value::Array(added))
+        }
+        "instances:checkVersionUpdate" => content::check_version_update_plan(&core(app), str_arg(args, 0)?, args.get(1).unwrap_or(&Value::Null)).await,
+        "instances:applyVersionUpdate" => {
+            let progress = Core::progress_from(&emitter(app), "instances:versionUpdateProgress");
+            content::update_instance_version(&core(app), str_arg(args, 0)?, args.get(1).unwrap_or(&Value::Null), args.get(2).and_then(Value::as_str).unwrap_or(""), progress).await
+        }
+        "instances:importPackage" => {
+            let picked = pick_files(app, "Importar instancia o modpack", archive_filters(), None, false).await?;
+            let Some(path) = picked.first() else { return Ok(Value::Null) };
+            let progress = Core::progress_from(&emitter(app), "modrinth:installProgress");
+            Ok(Value::Array(archive::import_archive(&core(app), path, None, progress).await?))
+        }
+        "instances:startImportPackage" => {
+            let picked = pick_files(app, "Importar instancia o modpack", archive_filters(), None, false).await?;
+            let Some(path) = picked.into_iter().next() else { return Ok(Value::Null) };
+            let core = core(app);
+            let title = archive_title(&path);
+            let c = core.clone();
+            Ok(core.jobs.start(emitter(app), "archive", &title, move |report| async move {
+                archive::import_archive(&c, &path, None, report).await
+            }))
+        }
+        "jobs:list" => Ok(core(app).jobs.list()),
+        "jobs:dismiss" => {
+            core(app).jobs.dismiss(str_arg(args, 0)?);
+            Ok(Value::Bool(true))
+        }
+        "jobs:clearFinished" => {
+            core(app).jobs.clear_finished();
+            Ok(Value::Bool(true))
+        }
 
         // ---------- Cuentas ----------
         "auth:listAccounts" => Ok(Value::Array(accounts::list(&core(app))?)),

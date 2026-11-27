@@ -39,7 +39,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | 1. Base Tauri, ventanas, splash, bandeja, puente, drag & drop | listo |
 | 2. Núcleo del juego (versiones, Java, descargas, loaders, lanzamiento, ajustes, instancias) | listo (ver notas) |
 | 3. Cuentas (offline, login y renovación de Microsoft, skins, caras) | listo (ver notas) |
-| 4. Modrinth y modpacks | pendiente |
+| 4. Modrinth y modpacks | listo (ver notas) |
 | 5. Importadores y mundos | pendiente |
 | 6. Extras (ping, Discord RPC, updater, presencia, menú de bandeja propio) | pendiente |
 
@@ -75,6 +75,22 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 - Para probar sin Microsoft: en compilaciones de desarrollo,
   `HARD_LAUNCHER_AUTH_TEST_BASE=http://127.0.0.1:PUERTO` manda todo el login a
   un servidor local (en producción se ignora).
+
+### Notas de la etapa 4
+
+- `modrinth.rs`: mismo comportamiento que modrinthApi.js (4 pedidos a la vez, los
+  interactivos pasan al frente de la fila, reintento ante 429 con `Retry-After`,
+  caché de 5 min con deduplicación de pedidos en vuelo).
+- `content.rs` (instalar con dependencias obligatorias, actualizar, cambiar de
+  versión, congelar, activar/desactivar, escanear disco, plan de cambio de
+  versión de la instancia), `archive.rs` (.mrpack, CurseForge `.zip`, `.hlpack`),
+  `jobs.rs` (tareas en segundo plano con `jobs:update` limitado a ~8/s) y
+  `ziputil.rs` (extracción con protección zip-slip).
+- Mejora respecto de Electron: las rutas de un `.mrpack` que intenten salirse
+  de la carpeta de la instancia se rechazan.
+- Pendiente de la etapa 5: importar `.zip` de instancias de otros launchers
+  (Prism/MultiMC/CurseForge...) y `instances:startImportSelected`; ahora dan un
+  error explícito.
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.

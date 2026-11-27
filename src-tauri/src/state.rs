@@ -39,6 +39,9 @@ pub struct Endpoints {
     pub mc_profile: String,
     pub mc_entitlements: String,
     pub xbox_profile: String,
+    // --- Modrinth / CurseForge ---
+    pub modrinth_api: String,
+    pub curseforge_download: String,
 }
 
 impl Default for Endpoints {
@@ -63,6 +66,8 @@ impl Default for Endpoints {
             mc_profile: "https://api.minecraftservices.com/minecraft/profile".into(),
             mc_entitlements: "https://api.minecraftservices.com/entitlements/mcstore".into(),
             xbox_profile: "https://profile.xboxlive.com/users/me/profile/settings".into(),
+            modrinth_api: "https://api.modrinth.com/v2".into(),
+            curseforge_download: "https://www.curseforge.com/api/v1/mods".into(),
         }
     }
 }
@@ -105,6 +110,8 @@ pub struct Core {
     pub faces: JsonStore,
     pub http: reqwest::Client,
     pub endpoints: Endpoints,
+    pub modrinth: crate::modrinth::Modrinth,
+    pub jobs: crate::jobs::Jobs,
     pub running: Mutex<HashMap<String, Arc<RunningGame>>>,
 }
 
@@ -117,6 +124,8 @@ impl Core {
             accounts: JsonStore::new(dirs.config.join("accounts.json")),
             faces: JsonStore::new(dirs.config.join("account-faces.json")),
             http: download::new_client()?,
+            modrinth: crate::modrinth::Modrinth::new(download::new_client()?, &endpoints.modrinth_api),
+            jobs: crate::jobs::Jobs::default(),
             endpoints,
             running: Mutex::new(HashMap::new()),
             dirs,
