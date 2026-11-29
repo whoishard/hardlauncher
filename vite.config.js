@@ -11,6 +11,13 @@ export default defineConfig({
     assetsDir: 'assets',
     emptyOutDir: true,
   },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // En Windows, vigilar src-tauri/ (carpeta target/ de Rust) hace que Vite
+    // falle con EBUSY mientras cargo compila.
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
