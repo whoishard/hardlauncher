@@ -379,6 +379,34 @@ async fn import_hlpack(core: &Arc<Core>, path: &Path, entry: String, progress: P
     Ok(instance)
 }
 
+/// .zip con una instancia de Prism/MultiMC/CurseForge/Modrinth: se extrae a una
+/// carpeta temporal, se escanea y se mueve a instancias nuevas.
+async fn import_instance_archive(core: &Arc<Core>, path: &Path, progress: Progress) -> Result<Vec<Value>, String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let tmp = std::env::temp_dir().join(format!("hardlauncher-import-{stamp}"));
+    let result = async {
+        {
+            let (zip, dest) = (path.to_path_buf(), tmp.clone());
+            let tick = extraction_progress(&progress, "Importando instancia".to_string());
+            blocking(move || ziputil::extract_prefixes(&zip, &[String::new()], &dest, Some(tick.as_ref()))).await?;
+        }
+        let root = tmp.clone();
+        let found = blocking(move || crate::launchers::scan_launcher_path(&root)).await?;
+        if found.is_empty() {
+            return Err("El .zip parece una instancia, pero no pude leer su versión de Minecraft ni su loader.".to_string());
+        }
+        let dirs: Vec<PathBuf> = found.iter().filter_map(|f| f["dir"].as_str().map(PathBuf::from)).collect();
+        let imported = crate::launchers::import_selected(core, dirs, progress, true).await?;
+        if imported.is_empty() {
+            return Err("No se pudo importar ninguna instancia de ese archivo.".to_string());
+        }
+        Ok(imported)
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&tmp).await;
+    result
+}
+
 /// Importa un .mrpack / .zip / .hlpack. Devuelve las instancias creadas.
 pub async fn import_archive(core: &Arc<Core>, path: &Path, name: Option<&str>, progress: Progress) -> Result<Vec<Value>, String> {
     if !path.is_file() {
@@ -402,7 +430,7 @@ y paquetes .hlpack de Hard Launcher."
         Some(Kind::Mrpack) => Ok(vec![install_modpack(core, path, name, progress, None).await?]),
         Some(Kind::Hlpack { entry }) => Ok(vec![import_hlpack(core, path, entry, progress).await?]),
         Some(Kind::CurseForge { manifest, prefix }) => Ok(vec![import_curseforge(core, path, manifest, prefix, name, progress).await?]),
-        Some(Kind::Instance) => Err("Importar instancias exportadas de otros launchers todavía no está migrado a Rust (paso 5).".into()),
+        Some(Kind::Instance) => import_instance_archive(core, path, progress).await,
     }
 }
 
@@ -512,7 +540,17 @@ mod tests {
         assert!(import_archive(&core, &junk, None, noop()).await.unwrap_err().contains("No reconocí"));
         let prism = tmp.path().join("prism.zip");
         make_zip(&prism, &[("mmc-pack.json", "{}")]);
-        assert!(import_archive(&core, &prism, None, noop()).await.unwrap_err().contains("paso 5"));
+        assert!(import_archive(&core, &prism, None, noop()).await.unwrap_err().contains("no pude leer su versión"));
+        let ok = tmp.path().join("ok.zip");
+        make_zip(&ok, &[
+            ("Mi Prism/mmc-pack.json", &json!({"components": [{"uid": "net.minecraft", "version": "1.20.1"}]}).to_string()),
+            ("Mi Prism/.minecraft/mods/m.jar", "m"),
+            ("Mi Prism/.minecraft/saves/W/level.dat", "L"),
+        ]);
+        let r = import_archive(&core, &ok, None, noop()).await.unwrap();
+        assert_eq!(r[0]["name"], "Mi Prism");
+        let d = PathBuf::from(r[0]["dir"].as_str().unwrap());
+        assert!(d.join("mods/m.jar").exists() && d.join("saves/W/level.dat").exists());
         assert!(import_archive(&core, &tmp.path().join("nada.zip"), None, noop()).await.unwrap_err().contains("ya no existe"));
         std::fs::write(tmp.path().join("no.zip"), b"x").unwrap();
         assert!(import_archive(&core, &tmp.path().join("no.zip"), None, noop()).await.unwrap_err().contains("no es un .zip"));

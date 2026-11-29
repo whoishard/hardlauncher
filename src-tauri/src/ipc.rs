@@ -13,9 +13,10 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 use crate::state::{Core, Emit};
-use crate::{accounts, archive, content, faces, instances, launcher, loaders, msauth, msauth_window, settings, system, versions};
+use crate::{accounts, archive, content, faces, files, launchers, worlds, instances, launcher, loaders, msauth, msauth_window, settings, system, versions};
 
 #[tauri::command]
 pub async fn ipc(app: AppHandle, channel: String, args: Vec<Value>) -> Result<Value, String> {
@@ -81,6 +82,18 @@ fn opt_str_arg(args: &[Value], i: usize) -> Option<&str> {
     args.get(i).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+/// Corre trabajo de disco en un hilo aparte para no frenar el resto de la app.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+fn dir_args(args: &[Value]) -> Vec<std::path::PathBuf> {
+    args.first()
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(std::path::PathBuf::from).collect())
+        .unwrap_or_default()
+}
+
 fn archive_title(path: &std::path::Path) -> String {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lower = name.to_lowercase();
@@ -90,6 +103,15 @@ fn archive_title(path: &std::path::Path) -> String {
         }
     }
     name
+}
+
+/// Abre un archivo o carpeta con el programa del sistema. Como `shell.openPath`
+/// de Electron, devuelve "" si salió bien o el texto del error.
+fn open_path(app: &AppHandle, path: &std::path::Path) -> Result<Value, String> {
+    Ok(match app.opener().open_path(path.to_string_lossy(), None::<&str>) {
+        Ok(()) => Value::String(String::new()),
+        Err(e) => Value::String(e.to_string()),
+    })
 }
 
 async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Value, String> {
@@ -168,6 +190,149 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
         // ---------- Versiones y loaders ----------
         "versions:list" => versions::get_version_manifest(&core(app)).await,
         "loaders:list" => loaders::list_loader_versions(&core(app), str_arg(args, 0)?, str_arg(args, 1)?).await,
+
+        // ---------- Mundos ----------
+        "instances:listWorlds" => {
+            let (core, id) = (core(app), str_arg(args, 0)?.to_string());
+            blocking(move || worlds::list_worlds(&core, &id)).await
+        }
+        "instances:importWorld" => {
+            let (core, id, src) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            blocking(move || worlds::import_world(&core, &id, &src)).await
+        }
+        "instances:duplicateWorld" => {
+            let (core, id, w) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            blocking(move || worlds::duplicate_world(&core, &id, &w)).await
+        }
+        "instances:renameWorld" => {
+            let (core, id, w) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            let name = args.get(2).and_then(Value::as_str).unwrap_or("").to_string();
+            blocking(move || worlds::rename_world(&core, &id, &w, &name)).await
+        }
+        "instances:updateWorldSettings" => {
+            let (core, id, w) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            let changes = args.get(2).cloned().unwrap_or(Value::Null);
+            blocking(move || worlds::update_world_settings(&core, &id, &w, &changes)).await
+        }
+        "instances:deleteWorld" => {
+            let (core, id, w) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            blocking(move || worlds::delete_world(&core, &id, &w).map(Value::Bool)).await
+        }
+        "instances:openWorldFolder" => {
+            let path = worlds::world_path(&core(app), str_arg(args, 0)?, str_arg(args, 1)?)?;
+            open_path(app, &path)
+        }
+        "instances:exportWorldForServer" => {
+            let (core, id, w) = (core(app), str_arg(args, 0)?.to_string(), str_arg(args, 1)?.to_string());
+            worlds::world_path(&core, &id, &w)?; // valida antes de abrir el diálogo
+            let world_name = opt_str_arg(args, 2).unwrap_or("mundo").replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "_");
+            let dialog = app.dialog().clone();
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                dialog
+                    .file()
+                    .set_title("Exportar mundo para servidor")
+                    .set_file_name(format!("{world_name}-server.zip"))
+                    .add_filter("Archivo ZIP", &["zip"])
+                    .blocking_save_file()
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            let Some(dest) = picked.and_then(|p| p.into_path().ok()) else { return Ok(Value::Null) };
+            blocking(move || worlds::export_for_server(&core, &id, &w, &dest)).await
+        }
+
+        // ---------- Importar desde otros launchers ----------
+        "instances:detectLaunchers" => tauri::async_runtime::spawn_blocking(launchers::detect_installed).await.map_err(|e| e.to_string()),
+        "instances:pickLauncherFolder" => {
+            let dialog = app.dialog().clone();
+            let picked = tauri::async_runtime::spawn_blocking(move || {
+                dialog.file().set_title("Selecciona la carpeta del launcher a importar").blocking_pick_folder()
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            Ok(picked.and_then(|p| p.into_path().ok()).map(|p| Value::String(p.to_string_lossy().into_owned())).unwrap_or(Value::Null))
+        }
+        "instances:scanLauncherFolder" => {
+            let root = std::path::PathBuf::from(str_arg(args, 0)?);
+            let found = tauri::async_runtime::spawn_blocking(move || launchers::scan_launcher_path(&root)).await.map_err(|e| e.to_string())??;
+            Ok(Value::Array(found))
+        }
+        "instances:importSelected" => {
+            let progress = Core::progress_from(&emitter(app), "instances:importProgress");
+            Ok(Value::Array(launchers::import_selected(&core(app), dir_args(args), progress, false).await?))
+        }
+        "instances:startImportSelected" => {
+            let core = core(app);
+            let dirs = dir_args(args);
+            let title = opt_str_arg(args, 1).map(str::to_owned).unwrap_or_else(|| {
+                format!("{} instancia{}", dirs.len(), if dirs.len() == 1 { "" } else { "s" })
+            });
+            let c = core.clone();
+            Ok(core.jobs.start(emitter(app), "launchers", &title, move |report| async move {
+                launchers::import_selected(&c, dirs, report, false).await
+            }))
+        }
+
+        // ---------- Archivos, capturas y utilidades de instancias ----------
+        "instances:duplicate" => files::duplicate_instance(&core(app), str_arg(args, 0)?),
+        "instances:getSize" => Ok(json!(files::instance_size(&core(app), str_arg(args, 0)?).await?)),
+        "instances:openFolder" => {
+            let instance = instances::require(&core(app), str_arg(args, 0)?)?;
+            open_path(app, &files::instance_dir(&instance))
+        }
+        "instances:listFiles" => files::list_files(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or("")),
+        "instances:createFolder" => files::create_folder(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""), args.get(2).and_then(Value::as_str).unwrap_or("")),
+        "instances:renamePath" => files::rename_path(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""), args.get(2).and_then(Value::as_str).unwrap_or("")),
+        "instances:deletePaths" => {
+            let rels = args.get(1).and_then(Value::as_array).cloned().unwrap_or_default();
+            Ok(Value::Bool(files::delete_paths(&core(app), str_arg(args, 0)?, &rels)?))
+        }
+        "instances:revealPath" => {
+            let path = files::existing_path(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""))?;
+            app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())?;
+            Ok(Value::Bool(true))
+        }
+        "instances:openPath" => {
+            let path = files::existing_path(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""))?;
+            open_path(app, &path)
+        }
+        "instances:readTextFile" => Ok(Value::String(files::read_text(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""))?)),
+        "instances:writeTextFile" => Ok(Value::Bool(files::write_text(
+            &core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""), args.get(2).and_then(Value::as_str).unwrap_or(""),
+        )?)),
+        "instances:importFiles" => {
+            let target = files::import_target(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""))?;
+            let picked = pick_files(app, "Selecciona archivos para agregar", vec![], Some(target), true).await?;
+            if picked.is_empty() {
+                return Ok(json!([]));
+            }
+            Ok(json!(files::import_files(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""), &picked, false)?))
+        }
+        "instances:importFilesFromPaths" => {
+            let paths: Vec<std::path::PathBuf> = args
+                .get(2)
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(std::path::PathBuf::from).collect())
+                .unwrap_or_default();
+            Ok(json!(files::import_files(&core(app), str_arg(args, 0)?, opt_str_arg(args, 1).unwrap_or(""), &paths, true)?))
+        }
+        "instances:listScreenshots" => files::list_screenshots(&core(app), str_arg(args, 0)?),
+        "instances:deleteScreenshot" => Ok(Value::Bool(files::delete_screenshot(&core(app), str_arg(args, 0)?, str_arg(args, 1)?)?)),
+        "instances:showScreenshotInFolder" => {
+            let path = files::screenshot_path(&core(app), str_arg(args, 0)?, str_arg(args, 1)?)?;
+            if !path.exists() {
+                return Err("La captura ya no existe.".into());
+            }
+            app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())?;
+            Ok(Value::Bool(true))
+        }
+        "instances:readImageAsDataUrl" => Ok(Value::String(files::read_image_data_url(&core(app), str_arg(args, 0)?, str_arg(args, 1)?)?)),
+        "storage:info" => files::storage_info(&core(app)).await,
+        "storage:openFolder" => {
+            let folder = std::path::PathBuf::from(str_arg(args, 0)?);
+            std::fs::create_dir_all(&folder).map_err(|e| format!("No se pudo crear {}: {e}", folder.display()))?;
+            open_path(app, &folder)
+        }
 
         // ---------- Modrinth y contenido de instancias ----------
         "modrinth:search" => core(app).modrinth.search(args.first().unwrap_or(&Value::Null)).await,

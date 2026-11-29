@@ -40,7 +40,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | 2. Núcleo del juego (versiones, Java, descargas, loaders, lanzamiento, ajustes, instancias) | listo (ver notas) |
 | 3. Cuentas (offline, login y renovación de Microsoft, skins, caras) | listo (ver notas) |
 | 4. Modrinth y modpacks | listo (ver notas) |
-| 5. Importadores y mundos | pendiente |
+| 5. Importadores, archivos y mundos | listo (ver notas) |
 | 6. Extras (ping, Discord RPC, updater, presencia, menú de bandeja propio) | pendiente |
 
 ### Notas de la etapa 2
@@ -91,6 +91,20 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 - Pendiente de la etapa 5: importar `.zip` de instancias de otros launchers
   (Prism/MultiMC/CurseForge...) y `instances:startImportSelected`; ahora dan un
   error explícito.
+
+### Notas de la etapa 5
+
+- `files.rs`: explorador y editor de archivos de la instancia, capturas, tamaño
+  (con caché de 15 s), duplicar instancia y `storage:*`. Las rutas se validan
+  sin salirse de la carpeta de la instancia (en capturas ahora también se
+  rechaza una carpeta hermana con prefijo parecido, que en Electron pasaba).
+- `launchers.rs`: Prism, MultiMC, PolyMC, CurseForge y Modrinth App (perfiles
+  con `profile.json`); copia con 4 hilos y también importa `.zip` de instancias.
+  **Falta:** los perfiles de Modrinth App que solo están en `app.db` (SQLite);
+  quedan para la etapa 6 junto con el resto de SQLite. Si hay un `app.db` y no
+  se encontró nada, el diagnóstico lo dice.
+- `nbt.rs` + `worlds.rs`: listar, importar (carpeta o .zip), duplicar, renombrar,
+  cambiar ajustes de `level.dat`, borrar y exportar para servidor.
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.
