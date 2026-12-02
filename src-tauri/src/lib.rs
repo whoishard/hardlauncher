@@ -27,7 +27,12 @@ mod nbt;
 mod worlds;
 mod msauth_window;
 mod paths;
+mod presence;
+mod serverping;
+mod servers;
+mod session;
 mod settings;
+mod updater;
 mod state;
 mod store;
 mod system;
@@ -53,6 +58,12 @@ pub struct AppState {
 }
 
 pub fn run() {
+    // Modo seguro: se decide antes de crear el webview (ver session.rs).
+    if let Some(config) = session::early_config_dir() {
+        if session::begin(&config) {
+            session::disable_gpu();
+        }
+    }
     tauri::Builder::default()
         // Debe ir primero: si ya hay un launcher abierto, el segundo intento
         // solo trae al frente la ventana del primero (como 'second-instance').
@@ -81,6 +92,8 @@ pub fn run() {
             windows::create_splash(handle)?;
             windows::create_main(handle)?;
             tray::create(handle)?;
+            presence::start(core.clone(), ipc::emitter(handle));
+            updater_schedule(handle, core);
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -89,10 +102,33 @@ pub fn run() {
             // Cinturón y tirantes: si por cualquier camino la app empieza a
             // salir, se marca como salida real para que el handler de cierre de
             // la ventana principal no la intercepte.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(core) = app.try_state::<std::sync::Arc<state::Core>>() {
+                    core.presence.stop();
+                    session::mark_clean(&core.dirs.config);
+                }
+            }
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 app.state::<AppState>()
                     .quitting
                     .store(true, std::sync::atomic::Ordering::SeqCst);
             }
         });
+}
+
+/// Chequeo de actualizaciones ~8 s después de arrancar y cada 4 h. Solo en
+/// builds de release (en desarrollo no hay nada que buscar).
+fn updater_schedule(app: &tauri::AppHandle, core: std::sync::Arc<state::Core>) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let emit = ipc::emitter(app);
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+        loop {
+            updater::check(&core, &emit, &version).await;
+            tokio::time::sleep(std::time::Duration::from_secs(4 * 3600)).await;
+        }
+    });
 }

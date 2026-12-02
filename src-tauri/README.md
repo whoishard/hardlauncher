@@ -41,7 +41,8 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | 3. Cuentas (offline, login y renovación de Microsoft, skins, caras) | listo (ver notas) |
 | 4. Modrinth y modpacks | listo (ver notas) |
 | 5. Importadores, archivos y mundos | listo (ver notas) |
-| 6. Extras (ping, Discord RPC, updater, presencia, menú de bandeja propio) | pendiente |
+| 6. Canales restantes: ping de servidores, servidores recomendados, presencia online, buscador de actualizaciones, modo seguro | listo (ver notas) |
+| 7. Extras de escritorio: Discord Rich Presence, menú de bandeja propio, `app.db` de Modrinth App, efectos de `settings:update` | pendiente |
 
 ### Notas de la etapa 2
 
@@ -101,10 +102,28 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 - `launchers.rs`: Prism, MultiMC, PolyMC, CurseForge y Modrinth App (perfiles
   con `profile.json`); copia con 4 hilos y también importa `.zip` de instancias.
   **Falta:** los perfiles de Modrinth App que solo están en `app.db` (SQLite);
-  quedan para la etapa 6 junto con el resto de SQLite. Si hay un `app.db` y no
+  quedan para la etapa 7. Si hay un `app.db` y no
   se encontró nada, el diagnóstico lo dice.
 - `nbt.rs` + `worlds.rs`: listar, importar (carpeta o .zip), duplicar, renombrar,
   cambiar ajustes de `level.dat`, borrar y exportar para servidor.
+
+### Notas de la etapa 6
+
+Con esto los 99 canales IPC del renderer están en Rust (`npm run ipc:coverage`).
+
+- `serverping.rs`: Server List Ping por TCP (timeout 4 s), MOTD con códigos §
+  y componentes JSON, favicon y latencia.
+- `servers.rs`: lista fija de servidores recomendados y "agregar a todas las
+  instancias" (edita `servers.dat` con `nbt.rs`, sin duplicar por `ip`).
+- `presence.rs`: contador online por Supabase Realtime (websocket Phoenix con
+  rustls) y ping HTTP cada 15 s; reintenta solo con espera creciente.
+- `session.rs`: `session-marker.json` compatible con Electron. Si la sesión
+  anterior no cerró limpio o el modo seguro está activo, se arranca sin GPU
+  (`--disable-gpu` en WebView2; `WEBKIT_DISABLE_COMPOSITING_MODE` en Linux).
+- `updater.rs`: consulta la última release de GitHub (a los 8 s y cada 4 h, solo
+  en release) y emite `updater:event`. Solo avisa (`manual`): descargar e
+  instalar en sitio requiere `tauri-plugin-updater` y claves de firma, y
+  `updater:install` por ahora no hace nada.
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.

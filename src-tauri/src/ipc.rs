@@ -445,6 +445,37 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
                 archive::import_archive(&c, &path, None, report).await
             }))
         }
+        // ---------- Servidores recomendados, presencia, actualizaciones, modo seguro ----------
+        "recommendedServers:list" => Ok(crate::servers::list()),
+        "recommendedServers:ping" => {
+            let host = str_arg(args, 0)?;
+            let port = args.get(1).and_then(Value::as_u64).map(|p| p as u16).unwrap_or(crate::serverping::DEFAULT_PORT);
+            Ok(crate::serverping::ping_server(host, port, crate::serverping::DEFAULT_TIMEOUT).await)
+        }
+        "recommendedServers:addToAllInstances" => {
+            let server = crate::servers::find(str_arg(args, 0)?).ok_or("Servidor no encontrado.")?;
+            let c = core(app);
+            blocking(move || crate::servers::add_to_all_instances(&c, &server)).await
+        }
+        "onlinePlayers:get" => Ok(json!(core(app).presence.count())),
+        "onlinePlayers:getPing" => Ok(core(app).presence.ping().map_or(Value::Null, |p| json!(p))),
+        "updater:check" => {
+            let c = core(app);
+            if cfg!(debug_assertions) {
+                emitter(app)("updater:event", json!({ "status": "not-available" }));
+            } else {
+                crate::updater::check(&c, &emitter(app), &app.package_info().version.to_string()).await;
+            }
+            Ok(Value::Null)
+        }
+        // La instalación en sitio requiere tauri-plugin-updater (ver README).
+        "updater:install" => Ok(Value::Null),
+        "app:getSafeMode" => Ok(json!(crate::session::safe_mode(&core(app).dirs.config))),
+        "app:setSafeMode" => {
+            let v = args.first().and_then(Value::as_bool).unwrap_or(false);
+            Ok(json!(crate::session::set_safe_mode(&core(app).dirs.config, v)))
+        }
+
         "jobs:list" => Ok(core(app).jobs.list()),
         "jobs:dismiss" => {
             core(app).jobs.dismiss(str_arg(args, 0)?);

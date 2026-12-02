@@ -41,6 +41,9 @@ pub struct Endpoints {
     pub xbox_profile: String,
     // --- Modrinth / CurseForge ---
     pub modrinth_api: String,
+    pub supabase_url: String,
+    pub supabase_key: String,
+    pub github_latest_release: String,
     pub curseforge_download: String,
 }
 
@@ -67,6 +70,9 @@ impl Default for Endpoints {
             mc_entitlements: "https://api.minecraftservices.com/entitlements/mcstore".into(),
             xbox_profile: "https://profile.xboxlive.com/users/me/profile/settings".into(),
             modrinth_api: "https://api.modrinth.com/v2".into(),
+            supabase_url: crate::presence::SUPABASE_URL.into(),
+            supabase_key: crate::presence::SUPABASE_ANON_KEY.into(),
+            github_latest_release: "https://api.github.com/repos/whoishard/hardlauncher/releases/latest".into(),
             curseforge_download: "https://www.curseforge.com/api/v1/mods".into(),
         }
     }
@@ -112,6 +118,7 @@ pub struct Core {
     pub endpoints: Endpoints,
     pub modrinth: crate::modrinth::Modrinth,
     pub jobs: crate::jobs::Jobs,
+    pub presence: Arc<crate::presence::Presence>,
     pub running: Mutex<HashMap<String, Arc<RunningGame>>>,
 }
 
@@ -126,6 +133,7 @@ impl Core {
             http: download::new_client()?,
             modrinth: crate::modrinth::Modrinth::new(download::new_client()?, &endpoints.modrinth_api),
             jobs: crate::jobs::Jobs::default(),
+            presence: Arc::new(crate::presence::Presence::default()),
             endpoints,
             running: Mutex::new(HashMap::new()),
             dirs,
