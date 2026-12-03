@@ -40,6 +40,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 md-5 = "0.10"
 rusqlite = { version = "0.37", features = ["bundled"] }
 tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "0.26"

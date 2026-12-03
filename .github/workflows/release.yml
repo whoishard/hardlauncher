@@ -1,5 +1,7 @@
 name: Build and Release Launcher
 
+# Se dispara al subir un tag "vX.Y.Z" (la versión sale de package.json: el tag
+# y package.json tienen que coincidir).
 on:
   push:
     tags:
@@ -9,17 +11,31 @@ jobs:
   release:
     strategy:
       # fail-fast: false para que si falla el build de un SO no cancele el
-      # del otro — cada uno sube sus propios instaladores al mismo Release.
+      # del otro: cada uno sube sus propios instaladores al mismo Release.
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+          - os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+    env:
+      # Clave privada del updater (ver src-tauri/README.md, "Publicar una versión").
+      # Sin ella el release sale igual, pero sin actualización automática.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
     steps:
       - name: Checkout del código
         uses: actions/checkout@v4
+
+      - name: Dependencias de Linux (WebKitGTK y bandeja)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev patchelf
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -27,20 +43,37 @@ jobs:
           node-version: 22
           cache: 'npm'
 
-      - name: Cache de Electron
-        uses: actions/cache@v4
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache de Rust
+        uses: swatinem/rust-cache@v2
         with:
-          path: ${{ github.workspace }}/.cache/electron
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          workspaces: src-tauri
 
       - name: Instalar dependencias
-        run: npm install --include=dev
+        run: npm ci
         env:
-          ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
           npm_config_fetch_retries: 5
           npm_config_fetch_retry_maxtimeout: 60000
 
+      # Los artefactos de actualización (.sig y latest.json) solo se generan si
+      # hay clave de firma; si no, el build fallaría pidiéndola.
+      - name: Activar artefactos de actualización firmados
+        if: env.TAURI_SIGNING_PRIVATE_KEY != ''
+        shell: bash
+        run: |
+          echo '{"bundle":{"createUpdaterArtifacts":true}}' > src-tauri/tauri.updater.conf.json
+          echo "TAURI_ARGS=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
+
       - name: Compilar y publicar Release
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Hard Launcher ${{ github.ref_name }}'
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: ${{ env.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          args: ${{ env.TAURI_ARGS }}

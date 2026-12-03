@@ -95,7 +95,7 @@ instalador.
 ### Windows
 
 1. Andá a [**Releases**](https://github.com/whoishard/hardlauncher/releases/latest)
-   y descargá el `HardLauncher-Windows-Setup-<versión>.exe` más reciente.
+   y descargá el instalador `…_x64-setup.exe` más reciente.
 2. Ejecutalo. Windows SmartScreen puede avisar "Windows protegió tu PC" (el
    instalador no está firmado digitalmente) — tocá **Más información** →
    **Ejecutar de todas formas**.
@@ -105,16 +105,14 @@ instalador.
 ### Linux
 
 1. Andá a [**Releases**](https://github.com/whoishard/hardlauncher/releases/latest)
-   y descargá el `HardLauncher-Linux-<versión>.AppImage` (funciona en
+   y descargá el `….AppImage` (funciona en
    cualquier distro) o el `.deb` (Debian/Ubuntu y derivados) más reciente.
 2. **AppImage**: dale permiso de ejecución y correlo —
-   `chmod +x HardLauncher-Linux-*.AppImage && ./HardLauncher-Linux-*.AppImage`.
-   **.deb**: instalalo con `sudo apt install ./HardLauncher-Linux-*.deb` (o
+   `chmod +x *.AppImage && ./*.AppImage`.
+   **.deb**: instalalo con `sudo apt install ./*.deb` (o
    con tu gestor de paquetes gráfico habitual).
-3. La auto-actualización dentro del launcher funciona en ambos formatos; si
-   tu distro no la soporta (algunos entornos AppImage sandboxeados), el
-   launcher te avisa y te deja descargar la versión nueva a mano en vez de
-   fallar en silencio.
+3. La auto-actualización dentro del launcher funciona con el AppImage; con el
+   `.deb` el launcher te avisa de la versión nueva y te lleva a descargarla.
 
 ### Java
 
@@ -166,17 +164,18 @@ npm install
 
 ### 3. Ejecutar en modo desarrollo
 ```bash
-npm run dev
+npm run tauri dev
 ```
-Levanta Vite en `http://localhost:5173` y abre la ventana de Electron
-apuntando a ese servidor, con hot-reload.
+Levanta Vite en `http://localhost:5173` y abre la ventana de Tauri
+apuntando a ese servidor, con hot-reload. Necesita [Rust](https://rustup.rs)
+(y en Windows las "Herramientas de compilación de C++" de Visual Studio).
 
 ### 4. Compilar el instalador
 ```bash
-npm run build
+npm run tauri build
 ```
-Genera primero el bundle de React (`dist/`) y después empaqueta con
-`electron-builder`, dejando `HardLauncher-Setup-<versión>.exe` en `release/`.
+Genera primero el bundle de React (`dist/`), compila el backend en Rust y
+empaqueta los instaladores en `src-tauri/target/release/bundle/`.
 
 ### 5. Publicar una actualización
 El repo ya tiene un workflow de GitHub Actions

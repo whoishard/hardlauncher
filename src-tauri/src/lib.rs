@@ -76,6 +76,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::State::default())
         .manage(std::sync::Arc::new(discord::Discord::start()))
         .manage(AppState {
             quitting: AtomicBool::new(false),
@@ -103,7 +105,7 @@ pub fn run() {
             tray::create(handle, &accent)?;
             desktop::apply_at_startup(handle, &core);
             presence::start(core.clone(), ipc::emitter(handle));
-            updater_schedule(handle, core);
+            updater::schedule(handle, core.clone(), ipc::emitter(handle));
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -124,21 +126,4 @@ pub fn run() {
                     .store(true, std::sync::atomic::Ordering::SeqCst);
             }
         });
-}
-
-/// Chequeo de actualizaciones ~8 s después de arrancar y cada 4 h. Solo en
-/// builds de release (en desarrollo no hay nada que buscar).
-fn updater_schedule(app: &tauri::AppHandle, core: std::sync::Arc<state::Core>) {
-    if cfg!(debug_assertions) {
-        return;
-    }
-    let emit = ipc::emitter(app);
-    let version = app.package_info().version.to_string();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
-        loop {
-            updater::check(&core, &emit, &version).await;
-            tokio::time::sleep(std::time::Duration::from_secs(4 * 3600)).await;
-        }
-    });
 }

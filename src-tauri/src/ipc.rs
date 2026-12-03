@@ -472,16 +472,19 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
         "onlinePlayers:get" => Ok(json!(core(app).presence.count())),
         "onlinePlayers:getPing" => Ok(core(app).presence.ping().map_or(Value::Null, |p| json!(p))),
         "updater:check" => {
-            let c = core(app);
             if cfg!(debug_assertions) {
                 emitter(app)("updater:event", json!({ "status": "not-available" }));
             } else {
-                crate::updater::check(&c, &emitter(app), &app.package_info().version.to_string()).await;
+                crate::updater::check(app, &core(app), &emitter(app)).await;
             }
             Ok(Value::Null)
         }
-        // La instalación en sitio requiere tauri-plugin-updater (ver README).
-        "updater:install" => Ok(Value::Null),
+        "updater:install" => {
+            if !cfg!(debug_assertions) {
+                crate::updater::install(app, &emitter(app)).await?;
+            }
+            Ok(Value::Null)
+        }
         "app:getSafeMode" => Ok(json!(crate::session::safe_mode(&core(app).dirs.config))),
         "app:setSafeMode" => {
             let v = args.first().and_then(Value::as_bool).unwrap_or(false);

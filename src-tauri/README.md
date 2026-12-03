@@ -120,10 +120,8 @@ Con esto los 99 canales IPC del renderer están en Rust (`npm run ipc:coverage`)
 - `session.rs`: `session-marker.json` compatible con Electron. Si la sesión
   anterior no cerró limpio o el modo seguro está activo, se arranca sin GPU
   (`--disable-gpu` en WebView2; `WEBKIT_DISABLE_COMPOSITING_MODE` en Linux).
-- `updater.rs`: consulta la última release de GitHub (a los 8 s y cada 4 h, solo
-  en release) y emite `updater:event`. Solo avisa (`manual`): descargar e
-  instalar en sitio requiere `tauri-plugin-updater` y claves de firma, y
-  `updater:install` por ahora no hace nada.
+- `updater.rs`: ver la etapa 8 (actualización automática firmada, con aviso
+  manual como respaldo).
 
 ### Notas de la etapa 7
 
@@ -142,6 +140,18 @@ Con esto los 99 canales IPC del renderer están en Rust (`npm run ipc:coverage`)
 - **No portado:** el ícono del acceso directo del escritorio de Windows según el
   acento (era un parche del instalador de Electron; con NSIS el instalador
   define su propio ícono).
+
+### Notas de la etapa 8: empaquetado y releases
+
+- Instaladores con el bundler de Tauri: NSIS en Windows (por usuario, sin
+  permisos de administrador) y `.deb` + AppImage en Linux. El `.deb` pesa ~6 MB.
+- `updater.rs` usa `tauri-plugin-updater`: baja el instalador firmado, verifica
+  la firma y ofrece "Reiniciar ahora". Si no hay clave pública configurada, si es
+  un `.deb`, o si falla, cae al aviso "manual" (consulta GitHub y abre la
+  Release). Para activarlo: `PUBLICAR-ACTUALIZACIONES.md`.
+- `.github/workflows/release.yml` compila con `tauri-action` en Windows y
+  Ubuntu 22.04 al subir un tag `vX.Y.Z` y publica `latest.json` si hay clave.
+- La versión sale de `package.json` (`tauri.conf.json` la lee de ahí).
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.
