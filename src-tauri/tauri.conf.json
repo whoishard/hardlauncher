@@ -18,7 +18,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZENTUyODQzQTg5MjY3ODMKUldTRFo1S29ReWhWL1Y5RmdvNUx0YXlnQi94ckxxMGd0ZmFxdHN0bEFEN3JFWDl6ZFBhMG5PRkYK",
       "endpoints": ["https://github.com/whoishard/hardlauncher/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
