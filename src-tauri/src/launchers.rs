@@ -1,8 +1,8 @@
 //! Importar instancias de otros launchers (port de src/core/launcherImporter.js):
 //! Prism, MultiMC, PolyMC, CurseForge y Modrinth App (perfiles con `profile.json`).
 //!
-//! Pendiente (paso 6): los perfiles de Modrinth App guardados solo en `app.db`
-//! (SQLite). Si hay un `app.db` y no se encontró nada, el diagnóstico lo avisa.
+//! Los perfiles de Modrinth App guardados solo en `app.db` (SQLite) se leen con
+//! `modrinthdb.rs`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::download::Progress;
 use crate::instances;
+use crate::modrinthdb::{self, DbProfiles};
 use crate::state::Core;
 
 const DATA_FOLDERS: [&str; 6] = ["mods", "config", "resourcepacks", "shaderpacks", "saves", "screenshots"];
@@ -126,6 +127,34 @@ pub fn detect_instance(dir: &Path) -> Option<Detected> {
     None
 }
 
+/// Como `detect_instance`, pero si no es un formato conocido mira los perfiles
+/// del `app.db` de Modrinth App (por nombre de carpeta).
+fn detect_with_db(dir: &Path, db: Option<&DbProfiles>) -> Option<Detected> {
+    detect_instance(dir).or_else(|| {
+        let p = db?.get(&base_name(dir))?;
+        Some(Detected {
+            name: p.name.clone(),
+            mc_version: p.mc_version.clone(),
+            loader: p.loader.clone(),
+            loader_version: p.loader_version.clone(),
+            game_dir: dir.to_path_buf(),
+            format: "Modrinth App",
+        })
+    })
+}
+
+fn subfolder_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
 fn scanned(dir: &Path, d: &Detected) -> Value {
     json!({
         "dir": dir.to_string_lossy(), "name": d.name, "mcVersion": d.mc_version,
@@ -135,36 +164,53 @@ fn scanned(dir: &Path, d: &Detected) -> Value {
 
 /// Busca instancias en `root` (que puede ser una instancia o una carpeta con varias).
 pub fn scan_launcher_path(root: &Path) -> Result<Vec<Value>, String> {
+    scan_with_debug(root).map(|(found, _)| found)
+}
+
+/// Lo mismo, más los mensajes de diagnóstico (por qué no se encontró algo).
+pub fn scan_with_debug(root: &Path) -> Result<(Vec<Value>, Vec<String>), String> {
     if !root.exists() {
         return Err("Esa ruta no existe.".into());
     }
     if !root.is_dir() {
         return Err("La ruta debe ser una carpeta.".into());
     }
-    if let Some(d) = detect_instance(root) {
-        return Ok(vec![scanned(root, &d)]);
-    }
-    let mut subs: Vec<PathBuf> = fs::read_dir(root)
-        .map_err(|e| format!("No se pudo leer {}: {e}", root.display()))?
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .map(|e| e.path())
-        .collect();
-    subs.sort();
-    Ok(subs.iter().filter_map(|sub| detect_instance(sub).map(|d| scanned(sub, &d))).collect())
-}
+    let names = subfolder_names(root);
+    let db = modrinthdb::load(root, &names);
+    let mut debug: Vec<String> = db.as_ref().map(|d| d.diagnostics.clone()).unwrap_or_default();
 
-/// Diagnóstico (lista de textos) para una carpeta ya escaneada.
-fn diagnostics(root: &Path, found: usize) -> Vec<String> {
-    let has_db = [root.to_path_buf(), root.join(".."), root.join("../..")].iter().any(|p| p.join("app.db").exists());
-    if found == 0 && has_db {
-        vec![format!(
-            "Encontré un app.db de Modrinth App junto a {}, pero leer perfiles desde esa base de datos todavía no está migrado a Rust (paso 6).",
-            root.display()
-        )]
-    } else {
-        Vec::new()
+    if let Some(d) = detect_with_db(root, db.as_ref()) {
+        return Ok((vec![scanned(root, &d)], debug));
     }
+    let found: Vec<Value> = names
+        .iter()
+        .filter_map(|n| {
+            let sub = root.join(n);
+            detect_with_db(&sub, db.as_ref()).map(|d| scanned(&sub, &d))
+        })
+        .collect();
+
+    if let Some(db) = db.as_ref().filter(|d| found.is_empty() && d.profile_count > 0) {
+        debug.push(format!(
+            "app.db tiene {} perfil(es) (claves: {}) (columna usada como clave: \"{}\", elegida por {}) pero ninguna coincide con las carpetas reales de \"{}\" ({}).",
+            db.profile_count,
+            db.raw_keys.join(", "),
+            db.key_column,
+            db.key_source,
+            root.display(),
+            if names.is_empty() { "(vacía)".to_string() } else { names.join(", ") },
+        ));
+        if !db.raw_rows.is_empty() {
+            debug.push(format!(
+                "Contenido crudo de la tabla de perfiles (para diagnosticar qué columna guarda de verdad el nombre de carpeta): {}",
+                Value::Array(db.raw_rows.clone())
+            ));
+        }
+        if let Some(schema) = db.schema_text.as_ref().filter(|_| db.key_source != "disco") {
+            debug.push(format!("Esquema completo de app.db (todas las tablas): {schema}"));
+        }
+    }
+    Ok((found, debug))
 }
 
 struct Definition {
@@ -218,11 +264,8 @@ fn detect_in(defs: Vec<Definition>) -> Value {
     let mut results = Vec::new();
     for def in defs {
         let Some(path) = def.candidates.iter().find(|p| p.is_dir()) else { continue };
-        let (instances, debug) = match scan_launcher_path(path) {
-            Ok(found) => {
-                let debug = diagnostics(path, found.len());
-                (found, debug)
-            }
+        let (instances, debug) = match scan_with_debug(path) {
+            Ok(found) => found,
             Err(e) => (Vec::new(), vec![format!("Error escaneando {}: {e}", path.display())]),
         };
         results.push(json!({
@@ -296,8 +339,11 @@ fn copy_game_data(source: &Path, dest: &Path, progress: &Progress, label: &str, 
 
 pub async fn import_selected(core: &Arc<Core>, dirs: Vec<PathBuf>, progress: Progress, mv: bool) -> Result<Vec<Value>, String> {
     let mut imported = Vec::new();
+    let mut db_cache: std::collections::HashMap<PathBuf, Option<DbProfiles>> = std::collections::HashMap::new();
     for dir in dirs {
-        let Some(d) = detect_instance(&dir) else { continue };
+        let parent = dir.parent().map(Path::to_path_buf).unwrap_or_default();
+        let db = db_cache.entry(parent.clone()).or_insert_with(|| modrinthdb::load(&parent, &subfolder_names(&parent)));
+        let Some(d) = detect_with_db(&dir, db.as_ref()) else { continue };
         progress(json!({ "stage": "importing", "name": d.name, "format": d.format }));
         let instance = instances::create(
             core,
@@ -364,6 +410,36 @@ mod tests {
         fs::create_dir_all(r.join("vacio/profiles")).unwrap();
         let d = detect_in(vec![Definition { id: "modrinth", name: "M", icon: "compass", candidates: vec![r.join("vacio/profiles")] }]);
         assert!(d[0]["debug"][0].as_str().unwrap().contains("app.db"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn modrinth_app_db() {
+        let (tmp, core) = crate::accounts::tests::test_core();
+        let root = tmp.path().join("ModrinthApp");
+        put(&root.join("profiles/Pack Uno/mods/m.jar"), "m");
+        fs::create_dir_all(root.join("profiles/Sin Base")).unwrap();
+        rusqlite::Connection::open(root.join("app.db"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE instances (id TEXT, path TEXT, name TEXT, install_stage TEXT);
+                 CREATE TABLE instance_content_sets (instance_id TEXT, game_version TEXT, loader TEXT, loader_version TEXT, modified INTEGER);
+                 INSERT INTO instances VALUES ('7','Pack Uno','Mi Pack Uno','installed');
+                 INSERT INTO instance_content_sets VALUES ('7','1.20.1','fabric','0.15.7',1);",
+            )
+            .unwrap();
+
+        let (found, debug) = scan_with_debug(&root.join("profiles")).unwrap();
+        assert!(debug.is_empty(), "{debug:?}");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0]["name"].as_str(), found[0]["mcVersion"].as_str(), found[0]["loader"].as_str()), (Some("Mi Pack Uno"), Some("1.20.1"), Some("fabric")));
+        assert_eq!(found[0]["format"], "Modrinth App");
+
+        let progress: Progress = Arc::new(|_| {});
+        let out = import_selected(&core, vec![root.join("profiles/Pack Uno")], progress, false).await.unwrap();
+        assert_eq!(out.len(), 1);
+        let dir = PathBuf::from(out[0]["dir"].as_str().unwrap());
+        assert_eq!(fs::read_to_string(dir.join("mods/m.jar")).unwrap(), "m");
+        assert_eq!(out[0]["loader"], "fabric");
     }
 
     #[tokio::test(flavor = "multi_thread")]

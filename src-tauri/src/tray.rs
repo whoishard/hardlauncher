@@ -1,54 +1,177 @@
 //! Ícono de bandeja. Vive todo el tiempo que la app está abierta.
 //!
-//! PENDIENTE (paso 6): hoy usa un menú nativo en vez del popup HTML propio de
-//! Electron (electron/trayMenu.html), y el ícono no cambia con el color de
-//! acento.
+//! Windows/macOS: un clic (o clic derecho) abre el popup HTML propio
+//! (`public/tray/trayMenu.html`), igual que en Electron. Linux: los íconos de
+//! bandeja (appindicator) no avisan dónde se hizo clic, así que usa un menú
+//! nativo con las mismas opciones.
 
-use tauri::menu::MenuBuilder;
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::image::Image;
+use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Emitter, Manager};
+#[cfg(not(target_os = "linux"))]
+use tauri::{WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::system;
 
-pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let menu = MenuBuilder::new(app)
-        .text("open", "Abrir Hard Launcher")
-        .separator()
-        .text("home", "Inicio")
-        .text("instances", "Instancias")
-        .text("settings", "Ajustes")
-        .separator()
-        .text("quit", "Salir")
-        .build()?;
+const POPUP_LABEL: &str = "tray-popup";
+#[cfg(not(target_os = "linux"))]
+const POPUP_W: f64 = 200.0;
+#[cfg(not(target_os = "linux"))]
+const POPUP_H: f64 = 176.0;
 
-    let mut builder = TrayIconBuilder::with_id("main")
-        .tooltip("Hard Launcher")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
+/// Logo según el color de acento (128×128, ver `icons/`).
+pub fn accent_icon(accent: &str) -> Option<Image<'static>> {
+    let bytes: &[u8] = if accent == "purple" {
+        include_bytes!("../icons/logo-mark-purple.png")
+    } else {
+        include_bytes!("../icons/logo-mark.png")
+    };
+    Image::from_bytes(bytes).ok()
+}
+
+pub fn create(app: &AppHandle, accent: &str) -> tauri::Result<()> {
+    let mut builder = TrayIconBuilder::with_id("main").tooltip("Hard Launcher");
+
+    #[cfg(target_os = "linux")]
+    {
+        use tauri::menu::MenuBuilder;
+        let menu = MenuBuilder::new(app)
+            .text("open", "Abrir Hard Launcher")
+            .separator()
+            .text("home", "Inicio")
+            .text("instances", "Instancias")
+            .text("settings", "Ajustes")
+            .separator()
+            .text("quit", "Salir")
+            .build()?;
+        builder = builder
+            .menu(&menu)
+            .show_menu_on_left_click(true)
+            .on_menu_event(|app, event| action(app, event.id().as_ref()));
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+        builder = builder.show_menu_on_left_click(false).on_tray_icon_event(|tray, event| {
+            // Igual que Electron: click, click derecho y doble click abren el popup.
+            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, rect, .. }
+            | TrayIconEvent::DoubleClick { button, rect, .. } = event
             {
-                show_main(tray.app_handle());
+                if matches!(button, MouseButton::Left | MouseButton::Right) {
+                    show_popup(tray.app_handle(), rect);
+                }
             }
         });
+    }
 
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    if let Some(icon) = accent_icon(accent).or_else(|| app.default_window_icon().cloned()) {
+        builder = builder.icon(icon);
     }
     builder.build(app)?;
     Ok(())
 }
 
-fn handle_menu(app: &AppHandle, id: &str) {
+/// Cambia el ícono de la bandeja (y el de la ventana) al color de acento.
+pub fn apply_accent(app: &AppHandle, accent: &str) {
+    let Some(icon) = accent_icon(accent) else { return };
+    if let Some(tray) = app.tray_by_id("main") {
+        let _: Option<&TrayIcon> = Some(&tray);
+        let _ = tray.set_icon(Some(icon.clone()));
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_icon(icon);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn show_popup(app: &AppHandle, rect: tauri::Rect) {
+    use tauri::{PhysicalPosition, Position, Size};
+
+    // Un solo popup a la vez: si ya está, se descarta (el blur también lo cierra).
+    if let Some(old) = app.get_webview_window(POPUP_LABEL) {
+        let _ = old.destroy();
+    }
+    let Ok(win) = WebviewWindowBuilder::new(app, POPUP_LABEL, WebviewUrl::App("tray/trayMenu.html".into()))
+        .title("Hard Launcher")
+        .inner_size(POPUP_W, POPUP_H)
+        .decorations(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .shadow(true)
+        .visible(false)
+        .focused(true)
+        .background_color(tauri::window::Color(0x1c, 0x1d, 0x20, 0xff))
+        .build()
+    else {
+        return;
+    };
+
+    // Posición en píxeles físicos, pegada al ícono y dentro del área útil.
+    let (px, py) = match rect.position {
+        Position::Physical(p) => (p.x as f64, p.y as f64),
+        Position::Logical(p) => (p.x, p.y),
+    };
+    let (pw, ph) = match rect.size {
+        Size::Physical(s) => (s.width as f64, s.height as f64),
+        Size::Logical(s) => (s.width, s.height),
+    };
+    let (ax, ay) = (px + pw / 2.0, py + ph / 2.0);
+    let size = win.outer_size().map(|s| (s.width as f64, s.height as f64)).unwrap_or((POPUP_W, POPUP_H));
+    let (x, y) = place(app, (ax, ay), (px, py + ph), py, size);
+    let _ = win.set_position(Position::Physical(PhysicalPosition::new(x as i32, y as i32)));
+    let _ = win.show();
+    let _ = win.set_focus();
+
+    let handle = app.clone();
+    win.on_window_event(move |event| {
+        if let WindowEvent::Focused(false) = event {
+            if let Some(w) = handle.get_webview_window(POPUP_LABEL) {
+                let _ = w.destroy();
+            }
+        }
+    });
+}
+
+/// Centra el popup sobre el ícono y lo mantiene dentro del área útil del monitor:
+/// debajo del ícono si está en la mitad de arriba de la pantalla, encima si no.
+#[cfg(not(target_os = "linux"))]
+fn place(app: &AppHandle, anchor: (f64, f64), tray_bottom: (f64, f64), tray_top: f64, size: (f64, f64)) -> (f64, f64) {
+    let work = app.monitor_from_point(anchor.0, anchor.1).ok().flatten().map(|m| {
+        let w = m.work_area();
+        (w.position.x as f64, w.position.y as f64, w.size.width as f64, w.size.height as f64)
+    });
+    let (wx, wy, ww, wh) = work.unwrap_or((0.0, 0.0, f64::MAX / 4.0, f64::MAX / 4.0));
+    place_in((wx, wy, ww, wh), anchor, tray_bottom.1, tray_top, size)
+}
+
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+pub fn place_in(work: (f64, f64, f64, f64), anchor: (f64, f64), tray_bottom: f64, tray_top: f64, size: (f64, f64)) -> (f64, f64) {
+    let (wx, wy, ww, wh) = work;
+    let gap = 10.0;
+    let margin = 8.0;
+    let x = (anchor.0 - size.0 / 2.0).clamp(wx + margin, (wx + ww - size.0 - margin).max(wx + margin));
+    let on_top_half = anchor.1 < wy + wh / 2.0;
+    let y = if on_top_half { tray_bottom + gap } else { tray_top - size.1 - gap };
+    let y = y.clamp(wy + margin, (wy + wh - size.1 - margin).max(wy + margin));
+    (x, y)
+}
+
+/// Acciones del menú/popup (mismas rutas/eventos que 'trayMenu:action' de Electron).
+pub fn action(app: &AppHandle, id: &str) {
+    if let Some(w) = app.get_webview_window(POPUP_LABEL) {
+        let _ = w.destroy();
+    }
     match id {
-        "quit" => system::quit(app),
+        "quit" => {
+            if let Some(tray) = app.tray_by_id("main") {
+                let _ = tray.set_visible(false);
+            }
+            system::quit(app)
+        }
         "open" => show_main(app),
-        // Mismas rutas/eventos que 'trayMenu:action' en electron/main.js.
         "home" => {
             show_main(app);
             let _ = app.emit("nav:goto", "/");
@@ -65,6 +188,12 @@ fn handle_menu(app: &AppHandle, id: &str) {
     }
 }
 
+pub fn dismiss(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(POPUP_LABEL) {
+        let _ = w.destroy();
+    }
+}
+
 /// Equivalente a `showMainWindowFromTray()` de Electron.
 pub fn show_main(app: &AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
@@ -73,5 +202,25 @@ pub fn show_main(app: &AppHandle) {
         }
         let _ = main.show();
         let _ = main.set_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn popup_placement() {
+        let work = (0.0, 0.0, 1920.0, 1040.0);
+        // Bandeja abajo a la derecha (Windows): el popup queda arriba del ícono.
+        let (x, y) = place_in(work, (1900.0, 1060.0), 1080.0, 1040.0, (220.0, 196.0));
+        assert_eq!(x, 1692.0);
+        assert_eq!(y, 1040.0 - 196.0 - 10.0);
+        // Barra arriba (macOS): queda debajo.
+        let (_, y) = place_in(work, (900.0, 12.0), 24.0, 0.0, (220.0, 196.0));
+        assert_eq!(y, 34.0);
+        // Nunca se sale por la izquierda.
+        let (x, _) = place_in(work, (5.0, 12.0), 24.0, 0.0, (220.0, 196.0));
+        assert_eq!(x, 8.0);
     }
 }

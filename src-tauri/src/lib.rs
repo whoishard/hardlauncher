@@ -7,6 +7,8 @@
 //! migraron devuelven un error claro (ver `ipc::dispatch`).
 
 mod accounts;
+mod desktop;
+mod discord;
 mod download;
 mod faces;
 mod files;
@@ -19,6 +21,7 @@ mod launcher;
 mod launchers;
 mod loaders;
 mod modrinth;
+mod modrinthdb;
 mod content;
 mod archive;
 mod ziputil;
@@ -72,6 +75,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .manage(std::sync::Arc::new(discord::Discord::start()))
         .manage(AppState {
             quitting: AtomicBool::new(false),
             main_revealed: AtomicBool::new(false),
@@ -91,7 +96,12 @@ pub fn run() {
             faces::prefetch_all(&core, &ipc::emitter(handle));
             windows::create_splash(handle)?;
             windows::create_main(handle)?;
-            tray::create(handle)?;
+            let accent = settings::get(&core)
+                .ok()
+                .and_then(|s| s.get("accentColor").and_then(|v| v.as_str().map(str::to_owned)))
+                .unwrap_or_else(|| "red".into());
+            tray::create(handle, &accent)?;
+            desktop::apply_at_startup(handle, &core);
             presence::start(core.clone(), ipc::emitter(handle));
             updater_schedule(handle, core);
             Ok(())

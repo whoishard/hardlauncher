@@ -153,7 +153,9 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
         "settings:get" => to_value(settings::get(&core(app))?),
         "settings:update" => {
             let partial = args.first().cloned().unwrap_or(Value::Null);
-            to_value(settings::update(&core(app), &partial)?)
+            let updated = settings::update(&core(app), &partial)?;
+            crate::desktop::after_settings_update(app, &partial);
+            to_value(updated)
         }
         "settings:pickJavaExecutable" => {
             let dialog = app.dialog().clone();
@@ -445,6 +447,16 @@ async fn dispatch(app: &AppHandle, channel: &str, args: &[Value]) -> Result<Valu
                 archive::import_archive(&c, &path, None, report).await
             }))
         }
+        // ---------- Popup de la bandeja ----------
+        "trayMenu:action" => {
+            crate::tray::action(app, str_arg(args, 0)?);
+            Ok(Value::Null)
+        }
+        "trayMenu:dismiss" => {
+            crate::tray::dismiss(app);
+            Ok(Value::Null)
+        }
+
         // ---------- Servidores recomendados, presencia, actualizaciones, modo seguro ----------
         "recommendedServers:list" => Ok(crate::servers::list()),
         "recommendedServers:ping" => {
@@ -568,10 +580,43 @@ async fn game_launch(app: &AppHandle, args: &[Value]) -> Result<Value, String> {
     let settings = settings::get(&core)?;
     let keep_open = settings.get("keepLauncherOpenWhilePlaying").and_then(Value::as_bool).unwrap_or(true);
 
+    // Rich Presence: arranca con la instancia (y el server, si ya se sabe).
+    let discord = app.state::<Arc<crate::discord::Discord>>().inner().clone();
+    discord.playing(
+        instance["name"].as_str().unwrap_or_default(),
+        instance["mcVersion"].as_str().unwrap_or_default(),
+        Some(&account),
+    );
+    if let Some(d) = direct.as_ref().filter(|d| d["host"].as_str().is_some_and(|h| !h.is_empty())) {
+        let port = d["port"].as_u64().filter(|p| *p != 0).unwrap_or(25565) as u16;
+        discord.server(d["host"].as_str().unwrap_or_default(), port, d["name"].as_str());
+    }
+    // Las líneas del log delatan cuándo el jugador entra o sale de un server.
+    let base_emit = emitter(app);
+    let log_discord = discord.clone();
+    let emit: Emit = Arc::new(move |event, payload| {
+        if event == "game:log" {
+            if let Some(line) = payload.as_str() {
+                match crate::discord::parse_log_line(line) {
+                    Some(crate::discord::LogEvent::Connect(host, port)) => {
+                        let known = crate::servers::list()
+                            .as_array()
+                            .and_then(|l| l.iter().find(|s| s["host"] == host.as_str()).cloned());
+                        log_discord.server(&host, port, known.as_ref().and_then(|s| s["name"].as_str()));
+                    }
+                    Some(crate::discord::LogEvent::Disconnect) => log_discord.clear_server(),
+                    None => {}
+                }
+            }
+        }
+        base_emit(event, payload);
+    });
+
     let exit_app = app.clone();
     let hooks = launcher::Hooks {
-        emit: emitter(app),
+        emit,
         on_exit: Arc::new(move |_code| {
+            discord.idle();
             let Some(main) = exit_app.get_webview_window("main") else { return };
             if !keep_open && (!main.is_visible().unwrap_or(true) || main.is_minimized().unwrap_or(false)) {
                 let _ = main.unminimize();

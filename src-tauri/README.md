@@ -42,7 +42,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 | 4. Modrinth y modpacks | listo (ver notas) |
 | 5. Importadores, archivos y mundos | listo (ver notas) |
 | 6. Canales restantes: ping de servidores, servidores recomendados, presencia online, buscador de actualizaciones, modo seguro | listo (ver notas) |
-| 7. Extras de escritorio: Discord Rich Presence, menú de bandeja propio, `app.db` de Modrinth App, efectos de `settings:update` | pendiente |
+| 7. Extras de escritorio: Discord Rich Presence, menú de bandeja propio, `app.db` de Modrinth App, efectos de `settings:update` | listo (ver notas) |
 
 ### Notas de la etapa 2
 
@@ -102,7 +102,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 - `launchers.rs`: Prism, MultiMC, PolyMC, CurseForge y Modrinth App (perfiles
   con `profile.json`); copia con 4 hilos y también importa `.zip` de instancias.
   **Falta:** los perfiles de Modrinth App que solo están en `app.db` (SQLite);
-  quedan para la etapa 7. Si hay un `app.db` y no
+  se leen en la etapa 7. Si hay un `app.db` y no
   se encontró nada, el diagnóstico lo dice.
 - `nbt.rs` + `worlds.rs`: listar, importar (carpeta o .zip), duplicar, renombrar,
   cambiar ajustes de `level.dat`, borrar y exportar para servidor.
@@ -124,6 +124,24 @@ Con esto los 99 canales IPC del renderer están en Rust (`npm run ipc:coverage`)
   en release) y emite `updater:event`. Solo avisa (`manual`): descargar e
   instalar en sitio requiere `tauri-plugin-updater` y claves de firma, y
   `updater:install` por ahora no hace nada.
+
+### Notas de la etapa 7
+
+- `discord.rs`: Rich Presence hablando el protocolo IPC de Discord a mano
+  (socket Unix / named pipe, sin librerías), con reintento cada 15 s. Muestra la
+  instancia, la cuenta y, al entrar a un server, su dirección (se detecta por el
+  log del juego, igual que en Electron).
+- `tray.rs` + `public/tray/trayMenu.html`: en Windows y macOS el clic en el ícono
+  abre el popup propio. **En Linux** los íconos de bandeja no informan dónde se
+  hizo clic, así que usa un menú nativo con las mismas opciones. El ícono de la
+  bandeja y de la ventana siguen el color de acento.
+- `desktop.rs`: efectos de `settings:update` (Discord, acento, iniciar con el
+  sistema vía `tauri-plugin-autostart`; no hace nada en `tauri dev`).
+- `modrinthdb.rs`: lee `app.db` de Modrinth App con SQLite (`rusqlite`,
+  compilado dentro del binario) y lo conecta al importador.
+- **No portado:** el ícono del acceso directo del escritorio de Windows según el
+  acento (era un parche del instalador de Electron; con NSIS el instalador
+  define su propio ícono).
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.
