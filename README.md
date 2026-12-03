@@ -5,7 +5,7 @@
 [![Última versión](https://img.shields.io/github/v/release/whoishard/hardlauncher?label=%C3%BAltima%20versi%C3%B3n&color=d81f33&style=for-the-badge)](https://github.com/whoishard/hardlauncher/releases/latest)
 [![Descargas](https://img.shields.io/github/downloads/whoishard/hardlauncher/total?label=descargas&color=ef4457&style=for-the-badge)](https://github.com/whoishard/hardlauncher/releases)
 [![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20Linux-8c1220?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/whoishard/hardlauncher/releases/latest)
-[![Electron](https://img.shields.io/badge/Electron-30-d81f33?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Tauri](https://img.shields.io/badge/Tauri-2-d81f33?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
 [![Discord](https://img.shields.io/badge/Discord-Unirse-ef4457?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/RAnkPVvJem)
 
 **Launcher de Minecraft para mods premium y no premium.**
@@ -126,7 +126,7 @@ runtime de Java según la versión de Minecraft que vayas a jugar.
 <br />
 
 El asistente (`UpdateInstanceVersionModal.jsx` más `checkVersionUpdatePlan()`
-en `modInstaller.js`) trabaja en pasos, y no toca nada hasta el último:
+en `content.rs`) trabaja en pasos, y no toca nada hasta el último:
 
 1. **Elegir destino** — versión de Minecraft, mod loader y versión del
    loader, con el mismo selector que usa *Crear instancia*.
@@ -150,8 +150,10 @@ launcher no puede actualizarlo solo.
 <summary><strong>🛠️ Guía para compilar y correr en desarrollo</strong></summary>
 
 ### 1. Requisitos previos
-- Node.js 18 o superior
-- npm 9+
+- Node.js 18 o superior y npm 9+
+- [Rust](https://rustup.rs) (estable). En Windows, además, las "Herramientas de
+  compilación de C++" de Visual Studio; en Linux, WebKitGTK
+  (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`).
 - Java **no** hace falta tenerlo instalado: el launcher descarga su propio
   runtime por versión de Minecraft.
 
@@ -183,11 +185,12 @@ El repo ya tiene un workflow de GitHub Actions
 tag `vX.Y.Z`. Ver **`PUBLICAR-ACTUALIZACIONES.md`** para el paso a paso.
 
 ### 6. Configurar el login Microsoft (solo si se usará modo Premium)
-`msmc` gestiona el flujo estándar de "device code"/ventana embebida sin
-necesitar que registres una app propia en Azure para uso personal/pruebas.
+`msauth.rs` usa el `client_id` público de Minecraft para el login con ventana
+embebida, sin necesitar que registres una app propia en Azure para
+uso personal/pruebas.
 Para distribución pública a gran escala, Mojang recomienda registrar una
 aplicación en el [Azure Portal](https://portal.azure.com) y usar tu propio
-`client_id`.
+`client_id` (constante `CLIENT_ID` en `src-tauri/src/msauth.rs`).
 
 </details>
 
@@ -231,20 +234,19 @@ launcher.
 
 | Capa | Tecnología | Motivo |
 |---|---|---|
-| Shell de escritorio | **Electron** | Acceso completo a Node.js (fs, child_process) necesario para descargar/lanzar Minecraft; multiplataforma; mismo enfoque que launchers reales como GDLauncher. |
+| Shell de escritorio | **Tauri 2** | Ventana nativa con el webview del sistema: el instalador pesa unos pocos MB y el consumo de memoria es una fracción del de un Chromium propio. |
+| Backend | **Rust** | Todo lo que antes vivía en Node (descargas, Java, loaders, lanzamiento, cuentas, mundos, importadores) corre como código nativo. |
 | UI | **React + Vite** | Recarga rápida en desarrollo, componentes reutilizables para tarjetas de mods/instancias. |
 | Animación | **Framer Motion** | Transiciones de vistas y modales declarativas, con entrada/salida coordinada (`AnimatePresence`). |
 | Estado global | **Zustand** | Más ligero que Redux para el tamaño de este proyecto. |
-| Persistencia local | **electron-store** | Guarda cuentas e instancias en JSON en `userData`, sin necesidad de una base de datos. |
-| Auth Premium | **msmc** | Encapsula el flujo completo MSA → Xbox Live → XSTS → Minecraft Services. |
-| Descargas | **axios + streams nativos de Node** | Control fino sobre progreso de descarga y verificación SHA1. |
-| Auto-actualización | **electron-updater** | Chequea, descarga e instala actualizaciones publicadas como GitHub Releases. |
-| Empaquetado | **electron-builder** | Genera el instalador `.exe` (NSIS) con ícono, accesos directos y diseño propio. |
+| Persistencia local | **JSON en `userData`** | Cuentas, instancias y ajustes en archivos JSON, sin base de datos (mismo formato que usaba la versión Electron). |
+| Auth Premium | **Login de Microsoft en ventana propia** | Flujo MSA → Xbox Live → XSTS → Minecraft Services implementado en Rust (`msauth.rs`). |
+| Descargas | **reqwest + tokio** | Descargas concurrentes con progreso y verificación SHA1. |
+| Auto-actualización | **tauri-plugin-updater** | Descarga e instala versiones firmadas publicadas como GitHub Releases. |
+| Empaquetado | **Bundler de Tauri** | Instalador NSIS en Windows, `.deb` y AppImage en Linux. |
 
-Alternativa evaluada: **Tauri + Rust** — produce binarios más livianos,
-pero el ecosistema de librerías para el
-protocolo de lanzamiento de Minecraft (Yggdrasil, Fabric Meta, etc.) está
-mucho más maduro en Node.js, por lo que Electron acelera el desarrollo.
+> El launcher se migró de Electron a Tauri + Rust por etapas; el detalle está
+> en [`src-tauri/README.md`](src-tauri/README.md).
 
 </details>
 
@@ -260,39 +262,25 @@ hard-launcher/
 ├── .github/
 │   ├── assets/banner.png     # Banner del README
 │   └── workflows/release.yml # Compila y publica al crear un tag vX.Y.Z
-├── build/                    # Recursos de empaquetado (electron-builder)
+├── build/                    # Recursos del instalador
 │   ├── icon.png / icon.ico   # Ícono de la app y del instalador
 │   └── installer/
 │       ├── sidebar.bmp       # Panel lateral del instalador NSIS (164x314)
 │       └── header.bmp        # Banda superior del instalador NSIS (150x57)
-├── electron/
-│   ├── main.js              # Proceso principal: registra todos los canales IPC
-│   ├── preload.js           # Puente seguro contextBridge -> window.hardLauncher
-│   ├── splash.html          # Pantalla de carga (sigue el acento elegido)
-│   ├── discordPresence.js   # Rich Presence opcional
-│   └── updater.js           # Lógica de auto-actualización (electron-updater)
+├── src-tauri/                # Backend en Rust (ver src-tauri/README.md)
+│   ├── tauri.conf.json       # Ventanas, instaladores y updater
+│   └── src/
+│       ├── ipc.rs            # Un solo comando `ipc(canal, args)` y su dispatch
+│       ├── accounts.rs, msauth.rs      # Cuentas offline y Microsoft
+│       ├── versions.rs, loaders.rs, java.rs, launcher.rs   # Minecraft y el comando java
+│       ├── modrinth.rs, content.rs, archive.rs, jobs.rs    # Mods, modpacks y tareas
+│       ├── instances.rs, files.rs, worlds.rs, launchers.rs # Instancias, mundos, importadores
+│       ├── discord.rs, presence.rs, serverping.rs, servers.rs
+│       └── tray.rs, updater.rs, session.rs, desktop.rs     # Bandeja, updates y modo seguro
+├── public/                   # Pantalla de carga y popup de la bandeja
+├── scripts/ipc-coverage.mjs  # Comprueba que cada llamada del renderer tenga su canal en Rust
 ├── src/
-│   ├── auth/
-│   │   ├── offlineAuth.js    # Generación de UUID offline (idéntico algoritmo a Mojang)
-│   │   ├── microsoftAuth.js  # OAuth2 Microsoft vía msmc
-│   │   ├── faceCache.js      # Cache de caras de skin para los avatares
-│   │   └── accountManager.js # Persistencia y cuenta activa
-│   ├── core/
-│   │   ├── versionManager.js    # Manifest Mojang, descarga client.jar/libs/assets
-│   │   ├── loaderManager.js     # Fabric/Quilt/Forge/NeoForge
-│   │   ├── javaManager.js       # Descarga y elige el runtime de Java por versión
-│   │   ├── launcherImporter.js  # Importa de Prism/MultiMC/PolyMC/CurseForge
-│   │   ├── serverPing.js        # Ping + MOTD de servidores
-│   │   ├── worldNbt.js          # Lee level.dat de cada mundo
-│   │   └── launcher.js          # Construye el comando java y hace spawn()
-│   ├── api/
-│   │   ├── modrinthApi.js    # Wrapper API v2 de Modrinth (search, versions, etc.)
-│   │   └── modInstaller.js   # Instala mods+dependencias, toggles, .mrpack
-│   │                         # y arma el plan de cambio de versión
-│   ├── store/
-│   │   ├── instanceStore.js  # CRUD de instancias en disco
-│   │   ├── settingsStore.js  # Ajustes del launcher (idioma, acento, términos)
-│   │   └── serverListStore.js
+│   ├── shared/iconPalette.json   # Paleta de íconos (la usan el renderer y Rust)
 │   └── renderer/
 │       ├── main.jsx
 │       ├── App.jsx
@@ -321,7 +309,7 @@ se la pide desde su propia infraestructura (para poder mostrarla también
 en el perfil de cualquier amigo que lo mire), así que tiene que ser una
 URL pública de verdad. Como el launcher no tiene ningún servidor propio en
 internet para alojar el favicon que podría sacar pingeando el server él
-mismo (ver `core/serverPing.js`, usado para la lista de servidores
+mismo (ver `serverping.rs`, usado para la lista de servidores
 recomendados de Inicio), la URL de la insignia se arma contra
 [mcsrvstat.us](https://mcsrvstat.us) — un servicio público y gratuito que,
 dado un `host[:puerto]`, devuelve el ícono actual de ese server como PNG
@@ -343,7 +331,7 @@ infraestructura de Discord.)*
 
 **No-Premium (Offline):**
 1. El usuario ingresa un nickname (3-16 caracteres).
-2. `offlineAuth.js` calcula un UUID v3 vía MD5 sobre `OfflinePlayer:<nick>` —
+2. `accounts.rs` calcula un UUID v3 vía MD5 sobre `OfflinePlayer:<nick>` —
    es el **mismo algoritmo que usa el cliente vanilla de Minecraft** en modo
    offline, así que el UUID es reproducible y compatible con servidores en
    `online-mode=false`.
@@ -352,14 +340,14 @@ infraestructura de Discord.)*
 4. Opcionalmente se asocia una skin por URL externa o vía Ely.by.
 
 **Premium (Microsoft):**
-1. Se usa `msmc`, que abre la ventana oficial de login de Microsoft dentro de
-   Electron (el usuario nunca teclea su contraseña dentro del launcher).
+1. Se abre la ventana oficial de login de Microsoft dentro del launcher (el
+   usuario nunca teclea su contraseña en la interfaz del launcher).
 2. El flujo completo hace: MSA OAuth2 → Xbox Live → XSTS → Minecraft
    Services, y devuelve el `accessToken` real más el perfil (uuid, skins).
 
 Ambos tipos de cuenta terminan generando los mismos parámetros de lanzamiento
 (`--username`, `--uuid`, `--accessToken`, `--userType`), por lo que
-`launcher.js` no necesita ramas de código separadas para lanzar el juego.
+`launcher.rs` no necesita ramas de código separadas para lanzar el juego.
 
 </details>
 
@@ -397,6 +385,6 @@ primer arranque y cada vez que se actualiza a una versión nueva.
 
 <div align="center">
 
-Hecho con ❤️ y Electron.
+Hecho con ❤️, Rust y Tauri.
 
 </div>

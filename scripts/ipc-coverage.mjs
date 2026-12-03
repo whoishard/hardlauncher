@@ -1,4 +1,4 @@
-// Muestra qué canales IPC del preload ya existen en Rust y cuáles faltan.
+// Muestra qué canales IPC que usa el renderer ya existen en Rust y cuáles faltan.
 //
 // Uso: node scripts/ipc-coverage.mjs
 
@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const preload = readFileSync(join(root, 'electron/preload.js'), 'utf8');
+const preload = readFileSync(join(root, 'src/renderer/tauriBridge.generated.js'), 'utf8');
 const ipcRs = readFileSync(join(root, 'src-tauri/src/ipc.rs'), 'utf8');
 
 // Llamadas del renderer → main: ipcRenderer.invoke('canal', ...)

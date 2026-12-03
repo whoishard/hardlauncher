@@ -4,7 +4,7 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
-  base: './', // OBLIGATORIO: Genera rutas relativas para el protocolo file:// de Electron
+  base: './', // Rutas relativas: el bundle se sirve desde el protocolo de la app (Tauri)
   publicDir: 'public', // Asegura que los assets de la carpeta public se copien directamente a dist
   build: {
     outDir: 'dist',

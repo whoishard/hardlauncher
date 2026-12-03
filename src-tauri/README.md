@@ -155,3 +155,16 @@ Con esto los 99 canales IPC del renderer están en Rust (`npm run ipc:coverage`)
 
 Mientras un canal no esté migrado, la app abre pero esa función falla con
 `Canal IPC aún no migrado a Rust: <canal>`.
+
+
+### Etapa 9: Electron fuera del repo
+
+Se eliminaron `electron/`, `src/api`, `src/auth`, `src/core`, `src/store`, el
+generador del puente y el test dorado en Node. Quedan:
+
+- `src/renderer/tauriBridge.generated.js`: ahora es la API `window.hardLauncher`
+  escrita a mano (antes se generaba desde el preload). Un método nuevo necesita su
+  brazo en `dispatch()` de `ipc.rs`; `npm run ipc:coverage` avisa si falta alguno.
+- `src-tauri/tests/golden/launch_cases.json`: los casos del test de lanzamiento,
+  generados una vez con el `launcher.js` original y ya fijos.
+- La versión de Electron sigue en el historial de git (etiqueta `v1.1.6`).

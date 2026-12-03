@@ -1,5 +1,8 @@
-// ARCHIVO GENERADO — no editar a mano.
-// Origen: electron/preload.js  ·  Generador: scripts/gen-tauri-bridge.mjs
+// API de `window.hardLauncher` que ve el renderer. Cada método llama a un canal
+// del backend en Rust (src-tauri/src/ipc.rs) a través de tauriBridge.js.
+// Antes se generaba desde el preload de Electron; ahora se edita a mano: al
+// agregar un método, sumá también su brazo en `dispatch()` de ipc.rs y corré
+// `npm run ipc:coverage` para comprobar que no falte ninguno.
 
 /* eslint-disable */
 export function buildApi(ipcRenderer, webUtils) {

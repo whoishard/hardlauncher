@@ -4,9 +4,9 @@
   "version": "../package.json",
   "identifier": "com.hardlauncher.app",
   "build": {
-    "beforeDevCommand": "npm run bridge && npm run dev:renderer",
+    "beforeDevCommand": "npm run dev:renderer",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run bridge && npm run build:renderer",
+    "beforeBuildCommand": "npm run build:renderer",
     "frontendDist": "../dist"
   },
   "app": {
