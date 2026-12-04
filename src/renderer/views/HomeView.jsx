@@ -115,7 +115,9 @@ export default function HomeView() {
   }, []);
 
   // "Continuar donde quedaste": las 3 últimas jugadas, la más reciente primero.
-  const recent = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 3);
+  const sorted = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
+  const recent = sorted.slice(0, 1);
+  const hotbar = sorted.slice(0, 9);
   const totalPlaytimeMs = instances.reduce((sum, inst) => sum + (inst.totalPlaytime || 0), 0);
   // Instancia con más horas jugadas: se muestra como dato extra dentro de la
   // tarjeta de tiempo jugado (ver home-hero-summary-card más abajo) para
@@ -126,6 +128,21 @@ export default function HomeView() {
     (best, inst) => ((inst.totalPlaytime || 0) > (best?.totalPlaytime || 0) ? inst : best),
     null
   );
+
+  // Como en el juego: las teclas 1-9 abren la instancia del casillero.
+  useEffect(() => {
+    function onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      if (showCreate) return;
+      const n = Number(e.key);
+      const inst = Number.isInteger(n) && n >= 1 ? hotbar[n - 1] : null;
+      if (inst) navigate(`/instances/${inst.id}`);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   function handlePlay(instanceId) {
     navigate(`/instances/${instanceId}?autoplay=1`);
@@ -142,20 +159,23 @@ export default function HomeView() {
     window.hardLauncher.updater.check();
   }
 
+  const last = recent[0] || null;
+  const favoriteMs = favoriteInstance?.totalPlaytime || 0;
+
   return (
-    <div className="home-layout">
-      <div>
-        <motion.div
-          className="home-hero"
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <div className="home-hero-content">
-            <h1 className="home-hero-title">
+    <div className="home-layout hl-home">
+      <motion.section
+        className="hl-stage"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.35 }}
+      >
+        <div className="hl-stage-main">
+          <div className="hl-stage-greeting">
+            <h1 className="hl-title">
               {activeAccount ? t('home.welcomeNamed', { name: activeAccount.username }) : t('home.welcome')}
             </h1>
-            <p className="home-hero-subtitle">
+            <p className="hl-sub">
               {activeAccount
                 ? t('home.connected', {
                     name: activeAccount.username,
@@ -163,124 +183,120 @@ export default function HomeView() {
                   })
                 : t('home.noAccount')}
             </p>
-            <div className="home-hero-actions">
-              <motion.button
-                className="btn-primary btn-icon-label"
-                onClick={() => setShowCreate(true)}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-              >
-                <Icon name="plus" size={15} />
-                {t('home.createInstance')}
-              </motion.button>
-              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-block' }}>
-                <Link to="/explore" className="btn-secondary btn-icon-label">
-                  <Icon name="compass" size={15} />
-                  {t('home.exploreMods')}
-                </Link>
-              </motion.div>
+          </div>
+        {last ? (
+          <div className="hl-resume">
+            <Link to={`/instances/${last.id}`} className="hl-resume-icon">
+              <InstanceIcon name={last.name} loader={last.loader} icon={last.icon} size={76} />
+            </Link>
+            <Link to={`/instances/${last.id}`} className="hl-resume-text">
+              <span className="hl-resume-kicker">{t('home.continue')}</span>
+              <span className="hl-resume-name">{last.name}</span>
+              <span className="hl-resume-meta">
+                {last.mcVersion} {last.loader}
+                {last.lastPlayed ? ` – ${new Date(last.lastPlayed).toLocaleDateString(t.dateLocale)}` : ` – ${t('home.neverPlayed')}`}
+              </span>
+            </Link>
+            <motion.button
+              type="button"
+              className="btn-primary btn-icon-label hl-resume-play"
+              onClick={() => handlePlay(last.id)}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              <Icon name="play" size={18} />
+              {t('common.play')}
+            </motion.button>
+          </div>
+        ) : (
+          <div className="hl-resume hl-resume-empty">
+            <div className="hl-resume-text">
+              <span className="hl-resume-name">{t('home.emptyInstances')}</span>
+              <span className="hl-resume-meta">{t('home.emptyHint')}</span>
+            </div>
+            <motion.button
+              type="button"
+              className="btn-primary btn-icon-label hl-resume-play"
+              onClick={() => setShowCreate(true)}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              <Icon name="plus" size={16} />
+              {t('home.createInstance')}
+            </motion.button>
+          </div>
+        )}
+
+        <dl className="hl-figures">
+          <div className="hl-figure">
+            <dd>{formatPlaytimeShort(totalPlaytimeMs, t.lang)}</dd>
+            <dt>{t('home.playtime')}</dt>
+          </div>
+          <div className="hl-figure">
+            <dd>{instances.length}</dd>
+            <dt>{t('home.stats.instances')}</dt>
+          </div>
+          <div className="hl-figure hl-figure-wide">
+            <dd title={favoriteMs > 0 ? favoriteInstance.name : undefined}>
+              {favoriteMs > 0 ? favoriteInstance.name : '—'}
+            </dd>
+            <dt>{t('home.favorite')}</dt>
+          </div>
+        </dl>
+        </div>
+          <div className="hl-stage-side">
+          <div className="mc-server-row home-hero-online-server">
+            <div className="mc-server-icon home-hero-online-server-icon">
+              <img src={logoMark} alt="" />
+            </div>
+            <div className="mc-server-info">
+              <div className="mc-server-name">{t('home.stats.online')}</div>
+            </div>
+            <div className="mc-server-meta">
+              <span className="mc-server-players">
+                {onlinePlayers === null ? '—' : onlinePlayers}
+                <Icon name="user" size={13} />
+              </span>
+              <SignalBars
+                ping={onlinePing}
+                loading={onlinePlayers === null && onlinePing === null}
+                showTitle={false}
+              />
             </div>
           </div>
-          <motion.div
-            className="home-hero-summary"
-            variants={staggerContainer}
-            initial="hidden"
-            animate="show"
-          >
-            <motion.div className="home-hero-summary-card" variants={staggerItem}>
-              <div className="home-hero-summary-top">
-                <span className="home-hero-summary-icon">
-                  <Icon name="clock" size={17} />
-                </span>
-                <div className="home-hero-summary-top-text">
-                  <div className="home-hero-stat-value">{formatPlaytimeShort(totalPlaytimeMs, t.lang)}</div>
-                  <div className="home-hero-stat-label">{t('home.playtime')}</div>
-                </div>
-              </div>
-              {instances.length > 0 && (
+          <div className="home-hero-skin-widget">
+            <img
+              className="home-hero-skin-widget-img"
+              src={skinPreview}
+              alt="Skin de Minecraft"
+              onClick={handleSkinWidgetClick}
+            />
+            <span className="home-hero-skin-chat">
+              {skinEasterEgg ? (
                 <>
-                  <div className="home-hero-summary-divider" />
-                  <div className="home-hero-summary-details">
-                    <span className="home-hero-summary-detail">
-                      <Icon name="layers" size={12} />
-                      {instances.length} {t('home.stats.instances')}
-                    </span>
-                    {favoriteInstance && (favoriteInstance.totalPlaytime || 0) > 0 && (
-                      <span className="home-hero-summary-detail" title={favoriteInstance.name}>
-                        <Icon name="flame" size={12} />
-                        <span className="home-hero-summary-detail-text">
-                          {t('home.favorite')}: {favoriteInstance.name}
-                        </span>
-                      </span>
-                    )}
-                  </div>
+                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Milagros{' '}
+                  <Icon
+                    name="heart"
+                    size={11}
+                    style={{ display: 'inline', verticalAlign: -1, color: '#ff6b81', fill: 'currentColor' }}
+                  />
+                </>
+              ) : (
+                <>
+                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: Blox Fruits trash.
                 </>
               )}
-            </motion.div>
-          </motion.div>
-          <div className="home-hero-stats">
-            <motion.div
-              className="mc-server-row home-hero-online-server"
-              variants={staggerItem}
-              initial="hidden"
-              animate="show"
-            >
-              <div className="mc-server-icon home-hero-online-server-icon">
-                <img src={logoMark} alt="" />
-              </div>
-              <div className="mc-server-info">
-                {/* Texto único y corto ("En línea" en vez de "Jugadores en
-                    línea"/"Hard Launcher" en dos líneas): el logo de al
-                    lado ya deja claro de qué badge se trata, así que no
-                    hace falta repetir el nombre del launcher en texto. */}
-                <div className="mc-server-name">{t('home.stats.online')}</div>
-              </div>
-              <div className="mc-server-meta">
-                <span className="mc-server-players">
-                  {onlinePlayers === null ? '—' : onlinePlayers}
-                  <Icon name="user" size={13} />
-                </span>
-                {/* showTitle=false: acá no queremos el tooltip con el ping
-                    en ms que sí tiene sentido en la lista de Multijugador
-                    (ver MinecraftServerList.jsx) — este badge no representa
-                    el ping a ningún server real, sino la latencia contra el
-                    servicio de presencia, así que mostrarlo en un tooltip
-                    solo genera una pregunta ("77 ms ¿de qué?") sin utilidad. */}
-                <SignalBars
-                  ping={onlinePing}
-                  loading={onlinePlayers === null && onlinePing === null}
-                  showTitle={false}
-                />
-              </div>
-            </motion.div>
-            <div className="home-hero-skin-widget">
-              <img
-                className="home-hero-skin-widget-img"
-                src={skinPreview}
-                alt="Skin de Minecraft"
-                onClick={handleSkinWidgetClick}
-              />
-              <span className="home-hero-skin-chat">
-                {skinEasterEgg ? (
-                  <>
-                    <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Milagros{' '}
-                    <Icon
-                      name="heart"
-                      size={11}
-                      style={{ display: 'inline', verticalAlign: -1, color: '#ff6b81', fill: 'currentColor' }}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <span className="home-hero-skin-chat-name">NoSoyHard</span>: Blox Fruits trash.
-                  </>
-                )}
-              </span>
-            </div>
+            </span>
           </div>
-        </motion.div>
+        </div>
+      </motion.section>
 
-        <div className="home-quick-actions">
+      <div className="hl-bar">
+        <div className="section-heading hl-bar-heading">
+          <Icon name="layers" size={16} />
+          <h3>{t('home.yourInstances')}</h3>
+        </div>
+        <div className="hl-bar-actions">
           <button type="button" className="home-quick-action" onClick={handleOpenInstancesFolder} disabled={!storage}>
             <Icon name="folder" size={15} />
             {t('home.openInstancesFolder')}
@@ -290,67 +306,44 @@ export default function HomeView() {
             {t('home.checkUpdates')}
           </button>
         </div>
-
-        <div className="section-heading">
-          <Icon name="layers" size={16} />
-          <h3>{t('home.continue')}</h3>
-        </div>
-        {recent.length === 0 && (
-          <p style={{ color: 'var(--text-muted)', marginBottom: 18 }}>
-            {t('home.emptyInstances')}{' '}
-            <button className="link-btn" onClick={() => setShowCreate(true)}>
-              {t('home.createFirst')}
-            </button>
-            .
-          </p>
-        )}
-        {recent.length > 0 && (
-          <motion.div
-            style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 18 }}
-            variants={staggerContainer}
-            initial="hidden"
-            animate="show"
-          >
-            {recent.map((inst) => (
-              <motion.div
-                key={inst.id}
-                className="card jump-back-row"
-                variants={staggerItem}
-                whileHover={{ y: -2, transition: { duration: 0.15 } }}
-              >
-                <Link to={`/instances/${inst.id}`} className="jump-back-icon">
-                  <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={44} />
-                </Link>
-                <Link to={`/instances/${inst.id}`} style={{ color: 'inherit', textDecoration: 'none', flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{inst.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {inst.lastPlayed
-                      ? t('home.playedOn', { date: new Date(inst.lastPlayed).toLocaleDateString(t.dateLocale) })
-                      : t('home.neverPlayed')}{' '}
-                    · {inst.mcVersion} · {inst.loader}
-                  </div>
-                </Link>
-                <motion.button
-                  className="btn-primary btn-icon-label"
-                  onClick={() => handlePlay(inst.id)}
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
-                >
-                  <Icon name="play" size={18} />
-                  {t('common.play')}
-                </motion.button>
-                <InstanceOptionsMenu instance={inst} onDeleted={refreshInstances} pushToast={pushToast} inline />
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-
-        <div className="section-heading">
-          <Icon name="globe" size={16} />
-          <h3>{t('servers.title')}</h3>
-        </div>
-        <MinecraftServerList />
       </div>
+
+      <div className="hl-hotbar" role="list">
+        {hotbar.map((inst, i) => (
+          <Link
+            key={inst.id}
+            to={`/instances/${inst.id}`}
+            role="listitem"
+            className={`hl-slot${i === 0 ? ' is-selected' : ''}`}
+            data-name={inst.name}
+            aria-label={inst.name}
+          >
+            <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={44} radius={4} />
+            <span className="hl-slot-key">{i + 1}</span>
+          </Link>
+        ))}
+        {hotbar.length < 9 && (
+          <button
+            type="button"
+            className="hl-slot hl-slot-new"
+            data-name={t('home.createInstance')}
+            aria-label={t('home.createInstance')}
+            onClick={() => setShowCreate(true)}
+          >
+            <Icon name="plus" size={20} />
+          </button>
+        )}
+        <Link to="/explore" className="hl-explore">
+          <Icon name="compass" size={15} />
+          {t('home.exploreMods')}
+        </Link>
+      </div>
+
+      <div className="section-heading">
+        <Icon name="globe" size={16} />
+        <h3>{t('servers.title')}</h3>
+      </div>
+      <MinecraftServerList />
 
       <AnimatePresence>
         {showCreate && (
