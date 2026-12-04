@@ -96,12 +96,12 @@ pub fn run() {
             app.manage(core.clone());
             // Calienta el caché de caras de las cuentas sin esperar al selector.
             faces::prefetch_all(&core, &ipc::emitter(handle));
-            windows::create_splash(handle)?;
-            windows::create_main(handle)?;
             let accent = settings::get(&core)
                 .ok()
                 .and_then(|s| s.get("accentColor").and_then(|v| v.as_str().map(str::to_owned)))
                 .unwrap_or_else(|| "red".into());
+            windows::create_splash(handle, &accent)?;
+            windows::create_main(handle)?;
             tray::create(handle, &accent)?;
             desktop::apply_at_startup(handle, &core);
             presence::start(core.clone(), ipc::emitter(handle));

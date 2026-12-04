@@ -53,10 +53,9 @@ pub fn create(app: &AppHandle, accent: &str) -> tauri::Result<()> {
     {
         use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
         builder = builder.show_menu_on_left_click(false).on_tray_icon_event(|tray, event| {
-            // Igual que Electron: click, click derecho y doble click abren el popup.
-            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, rect, .. }
-            | TrayIconEvent::DoubleClick { button, rect, .. } = event
-            {
+            // Click o click derecho (al soltar) abren el popup. El doble click no hace
+            // falta: ya fueron dos clicks y el segundo lo cerraría.
+            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, rect, .. } = event {
                 if matches!(button, MouseButton::Left | MouseButton::Right) {
                     show_popup(tray.app_handle(), rect);
                 }
@@ -87,7 +86,12 @@ pub fn apply_accent(app: &AppHandle, accent: &str) {
 fn show_popup(app: &AppHandle, rect: tauri::Rect) {
     use tauri::{PhysicalPosition, Position, Size};
 
-    // Un solo popup a la vez: si ya está, se descarta (el blur también lo cierra).
+    // Si el popup se acaba de cerrar solo porque perdió el foco, este clic es el
+    // mismo que lo cerró (clic en el ícono con el popup abierto): no reabrir.
+    if recently_closed() {
+        return;
+    }
+    // Un solo popup a la vez.
     if let Some(old) = app.get_webview_window(POPUP_LABEL) {
         let _ = old.destroy();
     }
@@ -125,14 +129,51 @@ fn show_popup(app: &AppHandle, rect: tauri::Rect) {
     let _ = win.show();
     let _ = win.set_focus();
 
+    // Cerrar al perder el foco. Windows le devuelve el foco a la barra de tareas
+    // justo después del clic, y eso hacía que el popup apareciera y se ocultara al
+    // instante: se ignora el blur de los primeros instantes y, pasado ese margen,
+    // se comprueba que el popup realmente tenga el foco.
+    let opened = std::time::Instant::now();
     let handle = app.clone();
     win.on_window_event(move |event| {
         if let WindowEvent::Focused(false) = event {
-            if let Some(w) = handle.get_webview_window(POPUP_LABEL) {
-                let _ = w.destroy();
+            if opened.elapsed() < GRACE {
+                return;
+            }
+            close_by_blur(&handle);
+        }
+    });
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(GRACE + std::time::Duration::from_millis(100)).await;
+        if let Some(w) = handle.get_webview_window(POPUP_LABEL) {
+            if !w.is_focused().unwrap_or(true) {
+                close_by_blur(&handle);
             }
         }
     });
+}
+
+#[cfg(not(target_os = "linux"))]
+const GRACE: std::time::Duration = std::time::Duration::from_millis(600);
+
+#[cfg(not(target_os = "linux"))]
+static LAST_BLUR_CLOSE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+#[cfg(not(target_os = "linux"))]
+fn close_by_blur(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(POPUP_LABEL) {
+        *LAST_BLUR_CLOSE.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+        let _ = w.destroy();
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn recently_closed() -> bool {
+    LAST_BLUR_CLOSE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(350))
 }
 
 /// Centra el popup sobre el ícono y lo mantiene dentro del área útil del monitor:

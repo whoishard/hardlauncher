@@ -114,9 +114,8 @@ export default function HomeView() {
     };
   }, []);
 
-  // Solo la última jugada: "continuar donde quedaste" muestra como máximo
-  // 1 instancia a la vez (antes eran 2), la más reciente según lastPlayed.
-  const recent = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 1);
+  // "Continuar donde quedaste": las 3 últimas jugadas, la más reciente primero.
+  const recent = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 3);
   const totalPlaytimeMs = instances.reduce((sum, inst) => sum + (inst.totalPlaytime || 0), 0);
   // Instancia con más horas jugadas: se muestra como dato extra dentro de la
   // tarjeta de tiempo jugado (ver home-hero-summary-card más abajo) para

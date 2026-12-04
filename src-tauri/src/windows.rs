@@ -23,8 +23,24 @@ const BG: Color = Color(0x16, 0x18, 0x1c, 0xff);
 
 /// Splash a pantalla del mismo tamaño que la ventana principal, así la salida
 /// animada se ve como el launcher "emergiendo" de la pantalla de carga.
-pub fn create_splash(app: &AppHandle) -> tauri::Result<()> {
+/// Script que pinta el splash con el color de acento elegido (el HTML es rojo por
+/// defecto): la clase `accent-purple` cambia grilla, resplandor y barra, y el logo
+/// se cambia por el morado.
+fn accent_script(accent: &str) -> String {
+    if accent != "purple" {
+        return String::new();
+    }
+    "window.addEventListener('DOMContentLoaded', function () {
+       var logo = document.getElementById('logo-inline');
+       if (logo) logo.src = './assets/logo-mark-purple.png';
+       document.body.classList.add('accent-purple');
+     });"
+        .to_string()
+}
+
+pub fn create_splash(app: &AppHandle, accent: &str) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash/splash.html".into()))
+        .initialization_script(accent_script(accent))
         .title("Hard Launcher")
         .inner_size(1280.0, 800.0)
         .center()

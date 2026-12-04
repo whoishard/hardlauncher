@@ -28,6 +28,22 @@ fn data_mut(root: &mut Tag) -> Result<&mut Tag, String> {
     }
 }
 
+/// Dificultad como número 0-3, venga como número (formato viejo) o como texto (26.1+).
+fn difficulty_value(tag: &Tag) -> Option<f64> {
+    match tag {
+        Tag::String(s) => match s.to_lowercase().trim_start_matches("minecraft:") {
+            "peaceful" => Some(0.0),
+            "easy" => Some(1.0),
+            "normal" => Some(2.0),
+            "hard" => Some(3.0),
+            _ => None,
+        },
+        other => other.as_f64(),
+    }
+}
+
+const DIFFICULTY_NAMES: [&str; 4] = ["peaceful", "easy", "normal", "hard"];
+
 /// `(nombre de la raíz, raíz, info)` de un level.dat (gzip + NBT).
 pub fn read_level(path: &Path) -> Result<(String, Tag, Value), String> {
     let gz = fs::read(path).map_err(|e| format!("No se pudo leer level.dat: {e}"))?;
@@ -36,8 +52,19 @@ pub fn read_level(path: &Path) -> Result<(String, Tag, Value), String> {
     let (name, mut root) = nbt::parse(&raw)?;
     let data = data_mut(&mut root)?.clone();
 
-    let num = |k: &str, default: f64| data.get(k).and_then(Tag::as_f64).unwrap_or(default);
-    let flag = |k: &str| data.get(k).and_then(Tag::as_f64).is_some_and(|v| v != 0.0);
+    // Desde Minecraft 26.1 la dificultad y el hardcore viven en `difficulty_settings`
+    // (con la dificultad como texto: "peaceful", "easy", "normal", "hard").
+    let settings = data.get("difficulty_settings");
+    let flag_of = |tag: Option<&Tag>| tag.and_then(Tag::as_f64).is_some_and(|v| v != 0.0);
+    let difficulty = settings
+        .and_then(|s| s.get("difficulty"))
+        .or_else(|| data.get("difficulty"))
+        .and_then(difficulty_value)
+        .or_else(|| data.get("Difficulty").and_then(difficulty_value))
+        .unwrap_or(2.0);
+    let hardcore = flag_of(data.get("hardcore")) || flag_of(settings.and_then(|s| s.get("hardcore")));
+    let allow_commands = flag_of(data.get("allowCommands")) || flag_of(data.get("allow_commands"));
+    let game_type = data.get("GameType").or_else(|| data.get("game_type")).and_then(Tag::as_f64).unwrap_or(0.0);
     let seed = data
         .get("RandomSeed")
         .or_else(|| data.get("WorldGenSettings").and_then(|w| w.get("seed")))
@@ -47,14 +74,28 @@ pub fn read_level(path: &Path) -> Result<(String, Tag, Value), String> {
         });
     let info = json!({
         "levelName": match data.get("LevelName") { Some(Tag::String(s)) => s.clone(), _ => String::new() },
-        "gameType": num("GameType", 0.0),
-        "difficulty": num("Difficulty", 2.0),
-        "hardcore": flag("hardcore"),
-        "allowCommands": flag("allowCommands"),
+        "gameType": game_type,
+        "difficulty": difficulty,
+        "hardcore": hardcore,
+        "allowCommands": allow_commands,
         "seed": seed,
         "lastPlayed": data.get("LastPlayed").and_then(Tag::as_f64),
     });
     Ok((name, root, info))
+}
+
+fn data_child_mut<'a>(data: &'a mut Tag, name: &str) -> Option<&'a mut Tag> {
+    match data {
+        Tag::Compound(tags) => tags.iter_mut().find(|(n, _)| n == name).map(|(_, t)| t),
+        _ => None,
+    }
+}
+
+fn set_in(tags: &mut Vec<(String, Tag)>, name: &str, value: Tag) {
+    match tags.iter_mut().find(|(n, _)| n == name) {
+        Some((_, t)) => *t = value,
+        None => tags.push((name.to_string(), value)),
+    }
 }
 
 /// Aplica `changes` ({levelName, gameType, difficulty, hardcore, allowCommands}).
@@ -67,8 +108,16 @@ pub fn write_level(path: &Path, name: &str, mut root: Tag, changes: &Value) -> R
         if let Some(v) = changes["gameType"].as_f64() {
             data.set("GameType", Tag::Int(v as i32));
         }
+        let new_format = matches!(data.get("difficulty_settings"), Some(Tag::Compound(_)));
         if let Some(v) = changes["difficulty"].as_f64() {
-            data.set("Difficulty", Tag::Byte(v as i8));
+            if new_format {
+                let name = DIFFICULTY_NAMES[(v as usize).min(3)];
+                if let Some(Tag::Compound(tags)) = data_child_mut(data, "difficulty_settings") {
+                    set_in(tags, "difficulty", Tag::String(name.to_string()));
+                }
+            } else {
+                data.set("Difficulty", Tag::Byte(v as i8));
+            }
         }
         for key in ["hardcore", "allowCommands"] {
             if let Some(b) = changes.get(key).filter(|v| !v.is_null()) {
@@ -77,7 +126,13 @@ pub fn write_level(path: &Path, name: &str, mut root: Tag, changes: &Value) -> R
                     Value::Number(n) => n.as_f64() != Some(0.0),
                     _ => true,
                 };
-                data.set(key, Tag::Byte(on as i8));
+                if new_format && key == "hardcore" {
+                    if let Some(Tag::Compound(tags)) = data_child_mut(data, "difficulty_settings") {
+                        set_in(tags, "hardcore", Tag::Byte(on as i8));
+                    }
+                } else {
+                    data.set(key, Tag::Byte(on as i8));
+                }
             }
         }
     }
@@ -334,6 +389,10 @@ mod tests {
     use crate::accounts::tests::test_core;
     use crate::ziputil::tests::make_zip;
 
+    fn data_child<'a>(root: &'a Tag, name: &str) -> Option<&'a Tag> {
+        root.get(name)
+    }
+
     pub(crate) fn make_level(dir: &Path, name: &str) {
         fs::create_dir_all(dir).unwrap();
         let root = Tag::Compound(vec![(
@@ -351,6 +410,42 @@ mod tests {
         let mut gz = GzEncoder::new(Vec::new(), Compression::default());
         gz.write_all(&nbt::write("", &root)).unwrap();
         fs::write(dir.join("level.dat"), gz.finish().unwrap()).unwrap();
+    }
+
+    /// Formato de Minecraft 26.1+: dificultad (texto) y hardcore dentro de `difficulty_settings`.
+    #[test]
+    fn level_dat_formato_26() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = Tag::Compound(vec![(
+            "Data".into(),
+            Tag::Compound(vec![
+                ("LevelName".into(), Tag::String("Hardcore 26".into())),
+                ("GameType".into(), Tag::Int(0)),
+                (
+                    "difficulty_settings".into(),
+                    Tag::Compound(vec![
+                        ("difficulty".into(), Tag::String("hard".into())),
+                        ("hardcore".into(), Tag::Byte(1)),
+                        ("locked".into(), Tag::Byte(0)),
+                    ]),
+                ),
+            ]),
+        )]);
+        let mut gz = GzEncoder::new(Vec::new(), Compression::default());
+        gz.write_all(&nbt::write("", &root)).unwrap();
+        let level = tmp.path().join("level.dat");
+        fs::write(&level, gz.finish().unwrap()).unwrap();
+
+        let (name, root, info) = read_level(&level).unwrap();
+        assert_eq!((info["difficulty"].as_f64(), info["hardcore"].as_bool(), info["gameType"].as_f64()), (Some(3.0), Some(true), Some(0.0)));
+
+        // Al editar se escribe en el mismo lugar (no se crean las claves viejas).
+        write_level(&level, &name, root, &json!({"difficulty": 1, "hardcore": false})).unwrap();
+        let (_, root, info) = read_level(&level).unwrap();
+        assert_eq!((info["difficulty"].as_f64(), info["hardcore"].as_bool()), (Some(1.0), Some(false)));
+        let data = data_child(&root, "Data").unwrap();
+        assert!(data.get("Difficulty").is_none() && data.get("hardcore").is_none());
+        assert!(matches!(data.get("difficulty_settings").and_then(|s| s.get("difficulty")), Some(Tag::String(d)) if d == "easy"));
     }
 
     #[test]
