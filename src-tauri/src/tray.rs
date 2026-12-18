@@ -15,9 +15,9 @@ use crate::system;
 
 const POPUP_LABEL: &str = "tray-popup";
 #[cfg(not(target_os = "linux"))]
-const POPUP_W: f64 = 200.0;
+const POPUP_W: f64 = 232.0;
 #[cfg(not(target_os = "linux"))]
-const POPUP_H: f64 = 176.0;
+const POPUP_H: f64 = 268.0;
 
 /// Logo según el color de acento (128×128, ver `icons/`).
 pub fn accent_icon(accent: &str) -> Option<Image<'static>> {
@@ -95,7 +95,16 @@ fn show_popup(app: &AppHandle, rect: tauri::Rect) {
     if let Some(old) = app.get_webview_window(POPUP_LABEL) {
         let _ = old.destroy();
     }
+    let accent = app
+        .try_state::<std::sync::Arc<crate::state::Core>>()
+        .and_then(|core| crate::settings::get(&core).ok())
+        .and_then(|s| s.get("accentColor").and_then(|v| v.as_str().map(str::to_owned)))
+        .unwrap_or_else(|| "red".into());
     let Ok(win) = WebviewWindowBuilder::new(app, POPUP_LABEL, WebviewUrl::App("tray/trayMenu.html".into()))
+        .initialization_script(format!(
+            "window.__ACCENT__ = '{}';",
+            if accent == "purple" { "purple" } else { "red" }
+        ))
         .title("Hard Launcher")
         .inner_size(POPUP_W, POPUP_H)
         .decorations(false)
@@ -107,7 +116,7 @@ fn show_popup(app: &AppHandle, rect: tauri::Rect) {
         .shadow(true)
         .visible(false)
         .focused(true)
-        .background_color(tauri::window::Color(0x1c, 0x1d, 0x20, 0xff))
+        .background_color(tauri::window::Color(0x1e, 0x1f, 0x23, 0xff))
         .build()
     else {
         return;

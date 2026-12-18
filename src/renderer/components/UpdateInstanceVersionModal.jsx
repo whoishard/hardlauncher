@@ -200,7 +200,7 @@ export default function UpdateInstanceVersionModal({ instance, onClose, onUpdate
                     onClick={() => setLoader(l)}
                     disabled={busy}
                   >
-                    <span className="loader-chip-glyph" style={{ background: LOADER_BADGES[l].color }}>
+                    <span className="loader-chip-glyph" style={{ background: LOADER_BADGES[l].bg || LOADER_BADGES[l].color }}>
                       <LoaderGlyph glyph={LOADER_BADGES[l].glyph} size={12} />
                     </span>
                     {l.charAt(0).toUpperCase() + l.slice(1)}

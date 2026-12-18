@@ -214,7 +214,7 @@ export default function IconStudioModal({ name, loader, value, onChange, onClose
               )}
             </div>
             {badge && (
-              <span className="instance-icon-badge" style={{ background: badge.color, width: 22, height: 22 }}>
+              <span className="instance-icon-badge" style={{ background: badge.bg || badge.color, width: 22, height: 22 }}>
                 <LoaderGlyph glyph={badge.glyph} size={15} />
               </span>
             )}

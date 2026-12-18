@@ -418,7 +418,7 @@ function CustomSetupStep({ onClose, onBack, onCreated }) {
               className={'loader-chip' + (loader === l ? ' selected' : '')}
               onClick={() => setLoader(l)}
             >
-              <span className="loader-chip-glyph" style={{ background: LOADER_BADGES[l].color }}>
+              <span className="loader-chip-glyph" style={{ background: LOADER_BADGES[l].bg || LOADER_BADGES[l].color }}>
                 <LoaderGlyph glyph={LOADER_BADGES[l].glyph} size={12} />
               </span>
               {l.charAt(0).toUpperCase() + l.slice(1)}
@@ -1133,7 +1133,7 @@ function ImportStep({ onClose, onBack, onCreated, onJobStarted }) {
                   <label key={inst.dir} className="import-instance-row custom-checkbox-row">
                     <input type="checkbox" checked={checked.has(inst.dir)} onChange={() => toggleDir(inst.dir)} />
                     <span className="custom-checkbox-box" />
-                    <span className="loader-chip-glyph" style={{ background: badge.color }}>
+                    <span className="loader-chip-glyph" style={{ background: badge.bg || badge.color }}>
                       <LoaderGlyph glyph={badge.glyph} size={12} />
                     </span>
                     <div className="import-instance-row-info">
