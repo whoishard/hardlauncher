@@ -6459,255 +6459,161 @@ input:focus, select:focus { outline: none; border-color: var(--accent-primary); 
 .import-job-hint { font-size: 11.5px; color: var(--text-muted); margin: 10px 0 0; }
 
 /* ==========================================================================
-   Inicio (rediseño): escenario + retomar + cifras + hotbar
-   Idea: el inicio habla el idioma del juego. La instancia más reciente es
-   lo primero que se ve, y el resto de las instancias viven en una hotbar
-   (casilleros biselados, el seleccionado con marco claro, teclas 1-9).
+   Inicio: portada de lanzamiento + cuadrícula de instancias.
+   Un solo protagonista (la última instancia, con su versión enorme como
+   textura de fondo); lo demás es silencioso.
    ========================================================================== */
 .hl-home { display: block; }
 
-.hl-stage {
+.hl-hero {
   position: relative;
-  padding: 26px 30px 0;
-  margin-bottom: 26px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  overflow: hidden;
-  background: var(--bg-panel);
-  isolation: isolate;
-}
-/* Cuadrícula de píxeles que se desvanece hacia abajo-izquierda: la única
-   decoración del escenario, tomada de la textura de bloques del juego. */
-.hl-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--accent-primary) 16%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--accent-primary) 16%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 90% at 100% 0%, #000 0%, transparent 72%);
-  mask-image: radial-gradient(ellipse 70% 90% at 100% 0%, #000 0%, transparent 72%);
-}
-
-.hl-stage-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 24px;
+  min-height: 228px;
+  padding: 24px 28px;
+  margin-bottom: 22px;
+  border-radius: 16px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(ellipse 62% 120% at 0% 100%, color-mix(in srgb, var(--accent-primary) 26%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--bg-panel) 94%, #fff) 0%, var(--bg-panel) 55%, color-mix(in srgb, var(--bg-app) 90%, #000) 100%);
 }
-.hl-stage-greeting { min-width: 0; }
-.hl-title {
+.hl-ghost {
+  position: absolute;
+  right: -10px;
+  bottom: -34px;
+  z-index: -1;
+  font-family: 'Minecraft', var(--font-main);
+  font-weight: 700;
+  font-size: 150px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: transparent;
+  -webkit-text-stroke: 2px color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.hl-hero-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  flex: 1;
+  gap: 14px;
+}
+.hl-hello {
   margin: 0;
-  font-size: 34px;
-  line-height: 1.08;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  max-width: 18ch;
-  text-wrap: balance;
-}
-.hl-sub {
-  margin: 10px 0 0;
-  max-width: 52ch;
+  font-size: 13px;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
 }
-.hl-stage-side {
+.hl-hero-title-row { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.hl-hero-icon { flex-shrink: 0; line-height: 0; border-radius: 16px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); }
+.hl-hero-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-hero-name-empty { font-size: 28px; white-space: normal; }
+.hl-hero-hint { margin: -6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 46ch; }
+.hl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl-chip {
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+.hl-hero-actions { display: flex; align-items: center; gap: 10px; }
+.hl-play { padding: 13px 34px; font-size: 16px; border-radius: 12px; }
+.hl-open { padding: 12px 18px; font-size: 14px; text-decoration: none; }
+
+.hl-hero-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.hl-resume {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 26px;
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--bg-app) 72%, transparent);
-  border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-primary);
-}
-.hl-resume-icon { display: block; flex-shrink: 0; line-height: 0; }
-.hl-resume-text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.hl-resume-kicker { font-size: 12px; color: var(--text-muted); }
-.hl-resume-name {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hl-resume-meta { font-size: 13px; color: var(--text-secondary); }
-.hl-resume-play { padding: 12px 26px; font-size: 15px; flex-shrink: 0; }
-.hl-resume-empty { border-left-color: var(--border-subtle); }
-.hl-resume-empty .hl-resume-name { font-size: 18px; white-space: normal; }
-
-/* Cifras: sin tarjetas, solo columnas con una línea fina. Los valores usan
-   la tipografía del juego. */
-.hl-figures {
-  display: flex;
-  margin: 22px 0 0;
-  padding: 0;
-}
-.hl-figure {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  padding: 14px 28px 16px 0;
-  margin-right: 28px;
-  border-right: 1px solid var(--border-subtle);
-  min-width: 0;
-}
-.hl-figure:last-child { border-right: 0; margin-right: 0; }
-.hl-figure dd {
-  margin: 0;
-  font-family: 'Minecraft', var(--font-main);
-  font-size: 20px;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-}
-.hl-figure dt { font-size: 12px; color: var(--text-muted); }
-.hl-figure-wide { flex: 1; }
-.hl-figure-wide dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.hl-bar {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 8px;
 }
-.hl-bar-heading { margin-bottom: 0; }
-.hl-bar-actions { display: flex; gap: 8px; }
-.hl-bar-actions .home-quick-action { padding: 6px 10px; font-size: 12px; }
 
-/* Hotbar */
-.hl-hotbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0 30px;
-}
-.hl-slot {
-  position: relative;
+.hl-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.hl-bar-title { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.hl-bar-actions { display: flex; gap: 4px; }
+.hl-icon-btn {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  padding: 0;
-  cursor: pointer;
-  color: var(--text-secondary);
-  background: color-mix(in srgb, var(--bg-app) 85%, #000);
-  border: 3px solid;
-  border-color: #0c0d0f #4a4d57 #4a4d57 #0c0d0f; /* bisel hundido */
-  border-radius: 2px;
-  transition: transform 0.1s ease;
-}
-.hl-slot:hover { background: var(--bg-panel-alt); transform: translateY(-3px); }
-.hl-slot:active { transform: translateY(0); }
-.hl-slot:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
-.hl-slot.is-selected {
-  outline: 3px solid var(--text-primary);
-  outline-offset: 1px;
-  border-radius: 0;
-}
-.hl-slot-key {
-  position: absolute;
-  right: 3px;
-  bottom: 1px;
-  font-family: 'Minecraft', var(--font-main);
-  font-size: 11px;
+  width: 32px;
+  height: 32px;
   color: var(--text-muted);
-  text-shadow: 1px 1px 0 #000;
-  pointer-events: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
 }
-.hl-slot-new { border-style: dashed; border-color: var(--border-subtle); background: transparent; }
-.hl-slot-new:hover { color: var(--text-primary); border-color: var(--accent-primary); }
-/* Tooltip estilo inventario */
-.hl-slot::after {
-  content: attr(data-name);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  padding: 4px 8px;
-  max-width: 220px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: 'Minecraft', var(--font-main);
-  font-size: 13px;
-  color: #fff;
-  background: #100010;
-  border: 2px solid color-mix(in srgb, var(--accent-primary) 55%, #1a001a);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-.hl-slot:hover::after, .hl-slot:focus-visible::after { opacity: 1; }
-.hl-explore {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-left: 12px;
-  padding: 8px 4px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-.hl-explore:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.hl-icon-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-hover); }
+.hl-icon-btn:disabled { opacity: 0.45; cursor: default; }
 
-@media (max-width: 900px) {
-  .hl-stage-top { flex-direction: column; }
-  .hl-stage-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
-  .hl-resume { flex-wrap: wrap; }
-  .hl-figure { padding-right: 18px; margin-right: 18px; }
+.hl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.hl-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  color: inherit;
+  text-decoration: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.hl-tile:hover { border-color: color-mix(in srgb, var(--accent-primary) 55%, var(--border-subtle)); background: var(--bg-panel-alt); transform: translateY(-2px); }
+.hl-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.hl-tile-text { display: flex; flex-direction: column; min-width: 0; }
+.hl-tile-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-tile-meta { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-tile-new { min-height: 62px; color: var(--text-secondary); background: transparent; border-style: dashed; }
+.hl-tile-plus {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-panel-alt);
+}
+.hl-tile-new:hover { color: var(--text-primary); }
+
+@media (max-width: 860px) {
+  .hl-hero { flex-direction: column; }
+  .hl-hero-side { flex-direction: row; align-items: flex-end; }
+  .hl-hero-name { font-size: 32px; }
+  .hl-ghost { font-size: 110px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hl-slot { transition: none; }
-  .hl-slot:hover { transform: none; }
-}
-
-/* --- Ajuste de compactación: todo el escenario entra en la ventana mínima
-   (1000x640) sin recortar nada. Dos columnas: saludo/retomar/cifras a la
-   izquierda, "En línea" y la skin a la derecha. --- */
-.hl-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 28px;
-  padding: 22px 26px 0;
-  margin-bottom: 18px;
-}
-.hl-stage-main { min-width: 0; display: flex; flex-direction: column; }
-.hl-stage-side { justify-content: space-between; align-items: flex-end; padding-bottom: 14px; }
-.hl-title { font-size: 30px; max-width: none; }
-.hl-sub { margin-top: 6px; font-size: 13px; }
-.hl-resume { margin-top: 16px; padding: 12px 14px; gap: 14px; }
-.hl-resume-name { font-size: 20px; }
-.hl-resume-play { padding: 10px 22px; }
-.hl-figures { margin-top: 12px; }
-.hl-figure { padding: 10px 24px 12px 0; margin-right: 24px; }
-.hl-figure dd { font-size: 18px; }
-.hl-bar-heading { margin-bottom: 0; }
-.hl-hotbar { margin: 12px 0 22px; }
-@media (max-width: 900px) {
-  .hl-stage { grid-template-columns: minmax(0, 1fr); }
-  .hl-stage-side { flex-direction: row; align-items: flex-end; padding: 12px 0; }
+  .hl-tile { transition: none; }
+  .hl-tile:hover { transform: none; }
 }

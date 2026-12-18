@@ -116,8 +116,6 @@ export default function HomeView() {
 
   // "Continuar donde quedaste": las 3 últimas jugadas, la más reciente primero.
   const sorted = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
-  const recent = sorted.slice(0, 1);
-  const hotbar = sorted.slice(0, 9);
   const totalPlaytimeMs = instances.reduce((sum, inst) => sum + (inst.totalPlaytime || 0), 0);
   // Instancia con más horas jugadas: se muestra como dato extra dentro de la
   // tarjeta de tiempo jugado (ver home-hero-summary-card más abajo) para
@@ -128,21 +126,6 @@ export default function HomeView() {
     (best, inst) => ((inst.totalPlaytime || 0) > (best?.totalPlaytime || 0) ? inst : best),
     null
   );
-
-  // Como en el juego: las teclas 1-9 abren la instancia del casillero.
-  useEffect(() => {
-    function onKey(e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const tag = (e.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
-      if (showCreate) return;
-      const n = Number(e.key);
-      const inst = Number.isInteger(n) && n >= 1 ? hotbar[n - 1] : null;
-      if (inst) navigate(`/instances/${inst.id}`);
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   function handlePlay(instanceId) {
     navigate(`/instances/${instanceId}?autoplay=1`);
@@ -159,92 +142,90 @@ export default function HomeView() {
     window.hardLauncher.updater.check();
   }
 
-  const last = recent[0] || null;
+  const last = sorted[0] || null;
+  const others = sorted.slice(1, 8);
   const favoriteMs = favoriteInstance?.totalPlaytime || 0;
+  const lastDate = last?.lastPlayed
+    ? new Date(last.lastPlayed).toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'short' })
+    : t('home.neverPlayed');
 
   return (
     <div className="home-layout hl-home">
       <motion.section
-        className="hl-stage"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.35 }}
+        className="hl-hero"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="hl-stage-main">
-          <div className="hl-stage-greeting">
-            <h1 className="hl-title">
-              {activeAccount ? t('home.welcomeNamed', { name: activeAccount.username }) : t('home.welcome')}
-            </h1>
-            <p className="hl-sub">
-              {activeAccount
-                ? t('home.connected', {
-                    name: activeAccount.username,
-                    type: activeAccount.type === 'premium' ? t('account.premium') : t('account.offline'),
-                  })
-                : t('home.noAccount')}
-            </p>
-          </div>
-        {last ? (
-          <div className="hl-resume">
-            <Link to={`/instances/${last.id}`} className="hl-resume-icon">
-              <InstanceIcon name={last.name} loader={last.loader} icon={last.icon} size={76} />
-            </Link>
-            <Link to={`/instances/${last.id}`} className="hl-resume-text">
-              <span className="hl-resume-kicker">{t('home.continue')}</span>
-              <span className="hl-resume-name">{last.name}</span>
-              <span className="hl-resume-meta">
-                {last.mcVersion} {last.loader}
-                {last.lastPlayed ? ` – ${new Date(last.lastPlayed).toLocaleDateString(t.dateLocale)}` : ` – ${t('home.neverPlayed')}`}
-              </span>
-            </Link>
-            <motion.button
-              type="button"
-              className="btn-primary btn-icon-label hl-resume-play"
-              onClick={() => handlePlay(last.id)}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-            >
-              <Icon name="play" size={18} />
-              {t('common.play')}
-            </motion.button>
-          </div>
-        ) : (
-          <div className="hl-resume hl-resume-empty">
-            <div className="hl-resume-text">
-              <span className="hl-resume-name">{t('home.emptyInstances')}</span>
-              <span className="hl-resume-meta">{t('home.emptyHint')}</span>
-            </div>
-            <motion.button
-              type="button"
-              className="btn-primary btn-icon-label hl-resume-play"
-              onClick={() => setShowCreate(true)}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-            >
-              <Icon name="plus" size={16} />
-              {t('home.createInstance')}
-            </motion.button>
-          </div>
+        {last && (
+          <span className="hl-ghost" aria-hidden="true">
+            {last.mcVersion}
+          </span>
         )}
 
-        <dl className="hl-figures">
-          <div className="hl-figure">
-            <dd>{formatPlaytimeShort(totalPlaytimeMs, t.lang)}</dd>
-            <dt>{t('home.playtime')}</dt>
-          </div>
-          <div className="hl-figure">
-            <dd>{instances.length}</dd>
-            <dt>{t('home.stats.instances')}</dt>
-          </div>
-          <div className="hl-figure hl-figure-wide">
-            <dd title={favoriteMs > 0 ? favoriteInstance.name : undefined}>
-              {favoriteMs > 0 ? favoriteInstance.name : '—'}
-            </dd>
-            <dt>{t('home.favorite')}</dt>
-          </div>
-        </dl>
+        <div className="hl-hero-main">
+          <p className="hl-hello">
+            {activeAccount ? t('home.welcomeNamed', { name: activeAccount.username }) : t('home.welcome')}
+          </p>
+
+          {last ? (
+            <>
+              <div className="hl-hero-title-row">
+                <Link to={`/instances/${last.id}`} className="hl-hero-icon">
+                  <InstanceIcon name={last.name} loader={last.loader} icon={last.icon} size={64} />
+                </Link>
+                <Link to={`/instances/${last.id}`} className="hl-hero-name" title={last.name}>
+                  {last.name}
+                </Link>
+              </div>
+              <div className="hl-chips">
+                <span className="hl-chip">{last.mcVersion}</span>
+                <span className="hl-chip">{last.loader}</span>
+                <span className="hl-chip">{lastDate}</span>
+                {(last.totalPlaytime || 0) > 0 && (
+                  <span className="hl-chip">{formatPlaytimeShort(last.totalPlaytime, t.lang)}</span>
+                )}
+              </div>
+              <div className="hl-hero-actions">
+                <motion.button
+                  type="button"
+                  className="btn-primary btn-icon-label hl-play"
+                  onClick={() => handlePlay(last.id)}
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <Icon name="play" size={20} />
+                  {t('common.play')}
+                </motion.button>
+                <Link to={`/instances/${last.id}`} className="btn-secondary hl-open">
+                  {t('home.openInstance')}
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="hl-hero-name hl-hero-name-empty">{t('home.emptyInstances')}</h1>
+              <p className="hl-hero-hint">{activeAccount ? t('home.emptyHint') : t('home.noAccount')}</p>
+              <div className="hl-hero-actions">
+                <motion.button
+                  type="button"
+                  className="btn-primary btn-icon-label hl-play"
+                  onClick={() => setShowCreate(true)}
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                >
+                  <Icon name="plus" size={18} />
+                  {t('home.createInstance')}
+                </motion.button>
+                <Link to="/explore" className="btn-secondary hl-open">
+                  {t('home.exploreMods')}
+                </Link>
+              </div>
+            </>
+          )}
         </div>
-          <div className="hl-stage-side">
+
+        <div className="hl-hero-side">
           <div className="mc-server-row home-hero-online-server">
             <div className="mc-server-icon home-hero-online-server-icon">
               <img src={logoMark} alt="" />
@@ -292,52 +273,58 @@ export default function HomeView() {
       </motion.section>
 
       <div className="hl-bar">
-        <div className="section-heading hl-bar-heading">
-          <Icon name="layers" size={16} />
-          <h3>{t('home.yourInstances')}</h3>
-        </div>
+        <h3 className="hl-bar-title">{t('home.yourInstances')}</h3>
         <div className="hl-bar-actions">
-          <button type="button" className="home-quick-action" onClick={handleOpenInstancesFolder} disabled={!storage}>
-            <Icon name="folder" size={15} />
-            {t('home.openInstancesFolder')}
+          <button
+            type="button"
+            className="hl-icon-btn"
+            title={t('home.openInstancesFolder')}
+            aria-label={t('home.openInstancesFolder')}
+            onClick={handleOpenInstancesFolder}
+            disabled={!storage}
+          >
+            <Icon name="folder" size={16} />
           </button>
-          <button type="button" className="home-quick-action" onClick={handleCheckUpdates}>
-            <Icon name="refresh" size={15} />
-            {t('home.checkUpdates')}
+          <button
+            type="button"
+            className="hl-icon-btn"
+            title={t('home.checkUpdates')}
+            aria-label={t('home.checkUpdates')}
+            onClick={handleCheckUpdates}
+          >
+            <Icon name="refresh" size={16} />
           </button>
         </div>
       </div>
 
-      <div className="hl-hotbar" role="list">
-        {hotbar.map((inst, i) => (
-          <Link
-            key={inst.id}
-            to={`/instances/${inst.id}`}
-            role="listitem"
-            className={`hl-slot${i === 0 ? ' is-selected' : ''}`}
-            data-name={inst.name}
-            aria-label={inst.name}
-          >
-            <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={44} radius={4} />
-            <span className="hl-slot-key">{i + 1}</span>
-          </Link>
+      <motion.div
+        className="hl-grid"
+        variants={staggerContainer}
+        initial="hidden"
+        animate="show"
+      >
+        {others.map((inst) => (
+          <motion.div key={inst.id} variants={staggerItem}>
+            <Link to={`/instances/${inst.id}`} className="hl-tile" title={inst.name}>
+              <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={40} />
+              <span className="hl-tile-text">
+                <span className="hl-tile-name">{inst.name}</span>
+                <span className="hl-tile-meta">
+                  {inst.mcVersion} · {inst.loader}
+                </span>
+              </span>
+            </Link>
+          </motion.div>
         ))}
-        {hotbar.length < 9 && (
-          <button
-            type="button"
-            className="hl-slot hl-slot-new"
-            data-name={t('home.createInstance')}
-            aria-label={t('home.createInstance')}
-            onClick={() => setShowCreate(true)}
-          >
-            <Icon name="plus" size={20} />
+        <motion.div variants={staggerItem}>
+          <button type="button" className="hl-tile hl-tile-new" onClick={() => setShowCreate(true)}>
+            <span className="hl-tile-plus">
+              <Icon name="plus" size={18} />
+            </span>
+            <span className="hl-tile-name">{t('home.createInstance')}</span>
           </button>
-        )}
-        <Link to="/explore" className="hl-explore">
-          <Icon name="compass" size={15} />
-          {t('home.exploreMods')}
-        </Link>
-      </div>
+        </motion.div>
+      </motion.div>
 
       <div className="section-heading">
         <Icon name="globe" size={16} />

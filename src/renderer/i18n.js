@@ -101,6 +101,7 @@ export const translations = {
     'home.openInstancesFolderHint': 'Abrir en el explorador de archivos',
     'home.checkUpdates': 'Buscar actualizaciones',
     'home.yourInstances': 'Tus instancias',
+    'home.openInstance': 'Ver instancia',
     'home.emptyHint': 'Crear una te lleva a elegir versión y loader en un minuto.',
 
     'instances.title': 'Instancias',
@@ -825,6 +826,7 @@ export const translations = {
     'home.openInstancesFolderHint': 'Open in file explorer',
     'home.checkUpdates': 'Check for updates',
     'home.yourInstances': 'Your instances',
+    'home.openInstance': 'View instance',
     'home.emptyHint': 'Creating one takes a minute: pick a version and a loader.',
 
     'instances.title': 'Instances',
@@ -1552,6 +1554,7 @@ export const translations = {
     'home.openInstancesFolderHint': 'Abrir no explorador de arquivos',
     'home.checkUpdates': 'Buscar atualizações',
     'home.yourInstances': 'Suas instâncias',
+    'home.openInstance': 'Ver instância',
     'home.emptyHint': 'Criar uma leva um minuto: escolha uma versão e um loader.',
 
     'instances.title': 'Instâncias',
