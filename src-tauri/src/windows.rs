@@ -1,4 +1,4 @@
-//! Ventanas: splash + ventana principal (sin marco, barra de título propia en React).
+//! Ventana principal (sin marco, barra de título propia en React).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -12,49 +12,11 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 use crate::AppState;
 
 // Mismos tiempos que electron/main.js.
-const SPLASH_MIN_MS: u64 = 1700;
-const SPLASH_DONE_MS: u64 = 280;
-const SPLASH_EXIT_MS: u64 = 600;
 /// Si la página nunca llega a avisar que terminó de cargar, se revela igual.
 const REVEAL_FALLBACK_MS: u64 = 12_000;
 
 /// Mismo `backgroundColor` que usaba Electron: es lo primero que se pinta.
 const BG: Color = Color(0x16, 0x18, 0x1c, 0xff);
-
-/// Splash a pantalla del mismo tamaño que la ventana principal, así la salida
-/// animada se ve como el launcher "emergiendo" de la pantalla de carga.
-/// Script que pinta el splash con el color de acento elegido (el HTML es rojo por
-/// defecto): la clase `accent-purple` cambia grilla, resplandor y barra, y el logo
-/// se cambia por el morado.
-fn accent_script(accent: &str) -> String {
-    if accent != "purple" {
-        return String::new();
-    }
-    "window.addEventListener('DOMContentLoaded', function () {
-       var logo = document.getElementById('logo-inline');
-       if (logo) logo.src = './assets/logo-mark-purple.png';
-       document.body.classList.add('accent-purple');
-     });"
-        .to_string()
-}
-
-pub fn create_splash(app: &AppHandle, accent: &str) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash/splash.html".into()))
-        .initialization_script(accent_script(accent))
-        .title("Hard Launcher")
-        .inner_size(1280.0, 800.0)
-        .center()
-        .decorations(false)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .skip_taskbar(true)
-        .always_on_top(true)
-        .shadow(true)
-        .background_color(BG)
-        .build()?;
-    Ok(())
-}
 
 pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     let for_page_load = app.clone();
@@ -65,7 +27,7 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(1000.0, 640.0)
         .center()
         .decorations(false) // barra de título propia (TitleBar.jsx)
-        .visible(false) // se muestra en reveal_main, detrás del splash
+        .visible(false) // se muestra en reveal_main apenas carga la página
         .background_color(BG)
         .on_page_load(move |webview, payload| {
             // Equivalente a 'ready-to-show' de Electron.
@@ -124,37 +86,15 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Muestra la ventana principal (respetando el tiempo mínimo del splash) y
-/// cierra el splash con su animación de salida. Solo actúa la primera vez.
+/// Muestra la ventana principal en cuanto la página terminó de cargar (sin
+/// pantalla de carga). Solo actúa la primera vez.
 fn reveal_main(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.main_revealed.swap(true, Ordering::SeqCst) {
         return;
     }
-    let wait = Duration::from_millis(SPLASH_MIN_MS).saturating_sub(state.started_at.elapsed());
-
-    let app = app.clone();
-    thread::spawn(move || {
-        thread::sleep(wait);
-        if let Some(main) = app.get_webview_window("main") {
-            // Se muestra ANTES de cerrar el splash: el splash sigue tapando un
-            // instante mientras el launcher ya está listo debajo.
-            let _ = main.show();
-            let _ = main.set_focus();
-        }
-        close_splash(&app);
-    });
-}
-
-fn close_splash(app: &AppHandle) {
-    let Some(splash) = app.get_webview_window("splash") else {
-        return;
-    };
-    let _ = splash.set_ignore_cursor_events(true);
-    let _ = splash.eval("document.getElementById('frame').classList.add('done');");
-    thread::sleep(Duration::from_millis(SPLASH_DONE_MS));
-    let _ = splash.eval("document.getElementById('frame').classList.add('exit');");
-    thread::sleep(Duration::from_millis(SPLASH_EXIT_MS));
-    let _ = splash.set_always_on_top(false);
-    let _ = splash.destroy();
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
 }

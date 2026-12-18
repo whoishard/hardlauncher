@@ -36,7 +36,7 @@ Electron sigue funcionando con `npm run dev` mientras dura la migración.
 
 | Etapa | Estado |
 | --- | --- |
-| 1. Base Tauri, ventanas, splash, bandeja, puente, drag & drop | listo |
+| 1. Base Tauri, ventanas, bandeja, puente, drag & drop | listo |
 | 2. Núcleo del juego (versiones, Java, descargas, loaders, lanzamiento, ajustes, instancias) | listo (ver notas) |
 | 3. Cuentas (offline, login y renovación de Microsoft, skins, caras) | listo (ver notas) |
 | 4. Modrinth y modpacks | listo (ver notas) |

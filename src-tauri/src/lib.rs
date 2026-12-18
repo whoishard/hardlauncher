@@ -44,7 +44,6 @@ mod versions;
 mod windows;
 
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
 
 use tauri::Manager;
 
@@ -56,8 +55,6 @@ pub struct AppState {
     pub quitting: AtomicBool,
     /// Evita revelar la ventana principal más de una vez.
     pub main_revealed: AtomicBool,
-    /// Momento de arranque, para respetar el tiempo mínimo del splash.
-    pub started_at: Instant,
 }
 
 pub fn run() {
@@ -82,7 +79,6 @@ pub fn run() {
         .manage(AppState {
             quitting: AtomicBool::new(false),
             main_revealed: AtomicBool::new(false),
-            started_at: Instant::now(),
         })
         .manage(dragdrop::DroppedPaths::default())
         .invoke_handler(tauri::generate_handler![ipc::ipc, dragdrop::read_dropped_file])
@@ -100,7 +96,6 @@ pub fn run() {
                 .ok()
                 .and_then(|s| s.get("accentColor").and_then(|v| v.as_str().map(str::to_owned)))
                 .unwrap_or_else(|| "red".into());
-            windows::create_splash(handle, &accent)?;
             windows::create_main(handle)?;
             tray::create(handle, &accent)?;
             desktop::apply_at_startup(handle, &core);

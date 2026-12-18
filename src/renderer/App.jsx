@@ -1,15 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import TitleBar from './components/TitleBar.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import TopBar from './components/TopBar.jsx';
 import AmbientBackground from './components/AmbientBackground.jsx';
 import HomeView from './views/HomeView.jsx';
-import InstancesView from './views/InstancesView.jsx';
-import InstanceDetailView from './views/InstanceDetailView.jsx';
-import ExploreView from './views/ExploreView.jsx';
-import ProjectDetailView from './views/ProjectDetailView.jsx';
+const InstancesView = lazy(() => import('./views/InstancesView.jsx'));
+const InstanceDetailView = lazy(() => import('./views/InstanceDetailView.jsx'));
+const ExploreView = lazy(() => import('./views/ExploreView.jsx'));
+const ProjectDetailView = lazy(() => import('./views/ProjectDetailView.jsx'));
 import SettingsModal from './components/SettingsModal.jsx';
 import TermsModal from './components/TermsModal.jsx';
 import ToastContainer from './components/ToastContainer.jsx';
@@ -19,7 +19,22 @@ import UpdateToast from './components/UpdateToast.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { useAppStore } from './store.js';
 
+// Las pantallas se bajan por partes (el inicio carga más rápido); apenas el
+// launcher queda en reposo se precargan todas, así cambiar de pestaña no espera.
+const preloadViews = () => {
+  import('./views/InstancesView.jsx');
+  import('./views/InstanceDetailView.jsx');
+  import('./views/ExploreView.jsx');
+  import('./views/ProjectDetailView.jsx');
+};
+
 export default function App() {
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+    const id = idle(preloadViews);
+    return () => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : clearTimeout(id));
+  }, []);
+
   const location = useLocation();
   const navigate = useNavigate();
   const mainContentRef = React.useRef(null);
@@ -162,43 +177,12 @@ export default function App() {
               {/* mode="wait" para que la vista saliente termine de desvanecerse
                   antes de que entre la nueva: evita el parpadeo de dos vistas
                   superpuestas que se ve con la transición por defecto. */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={location.pathname}
-                  className="page-enter"
-                  // Antes esto también animaba "y" (opacity + traslado vertical).
-                  // Framer Motion, para animar "y", le deja puesto un
-                  // transform (translateY) al div incluso ya en reposo en
-                  // y:0 — y un ancestro con transform, sea el valor que sea,
-                  // se vuelve el "viewport" de cualquier position:fixed que
-                  // tenga adentro (ver spec de CSS). Como esta página envuelve
-                  // TODA vista enrutada, cualquier modal fixed abierto desde
-                  // adentro (ajustes de instancia, la lightbox de capturas,
-                  // etc.) quedaba fijo al tamaño de este contenedor en vez de
-                  // a la ventana real, y al scrollear la página el contenido
-                  // de más abajo se veía nítido y clickeable por encima/debajo
-                  // del modal en vez de quedar tapado por él. Animar solo
-                  // opacity no toca transform, así que esos modales vuelven a
-                  // cubrir toda la ventana como corresponde.
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  // minHeight en vez de height: con height:'100%' fijo, en vistas
-                  // largas (el listado de Explorar, los mods instalados de una
-                  // instancia, etc.) el contenido desborda esta caja pero los
-                  // hermanos siguientes (el ::after "espaciador" de .main-content,
-                  // ver theme.css) igual se ubican pegados al borde de ese 100%
-                  // en vez de después del contenido real — quedan tapados por el
-                  // propio desborde y el espaciador nunca llega a verse. El
-                  // resultado: la paginación, la última fila de mods, etc. terminan
-                  // pegadas al borde inferior real de la ventana. minHeight sigue
-                  // garantizando el alto completo cuando el contenido es corto
-                  // (nada cambia ahí), pero deja crecer la caja cuando el
-                  // contenido es más largo que la ventana, así el espaciador cae
-                  // donde corresponde: después del último elemento de verdad.
-                  style={{ minHeight: '100%' }}
-                >
+              {/* Sin animación de salida ni mode="wait": el cambio de pestaña es
+                  inmediato (antes esperaba ~0,45 s entre salir y entrar). La
+                  entrada es un fundido corto de solo opacidad (CSS), que no
+                  deja transform en el contenedor (ver .page-enter). */}
+              <Suspense fallback={null}>
+                <div key={location.pathname} className="page-enter" style={{ minHeight: '100%' }}>
                   <Routes location={location}>
                     <Route path="/" element={<HomeView />} />
                     <Route path="/instances" element={<InstancesView />} />
@@ -206,8 +190,8 @@ export default function App() {
                     <Route path="/explore" element={<ExploreView />} />
                     <Route path="/project/:id" element={<ProjectDetailView />} />
                   </Routes>
-                </motion.div>
-              </AnimatePresence>
+                </div>
+              </Suspense>
             </ErrorBoundary>
           </div>
         </div>

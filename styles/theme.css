@@ -212,7 +212,7 @@ h1, h2, h3, h4 {
   overflow: hidden;
   position: relative;
   background: var(--bg-app);
-  animation: app-reveal 0.5s var(--ease-solar);
+  animation: app-reveal 0.15s ease-out;
 }
 
 /* Identidad morada del launcher: un resplandor sutil y fijo en las esquinas,
@@ -6266,7 +6266,9 @@ input:focus, select:focus { outline: none; border-color: var(--accent-primary); 
   to { opacity: 1; }
 }
 
-.page-enter { will-change: opacity; pointer-events: auto; }
+.page-enter { pointer-events: auto; animation: page-fade 0.14s ease-out; }
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .page-enter, .app-root { animation: none; } }
 
 .lang-option {
   display: flex;

@@ -212,7 +212,7 @@ colores sueltos por los componentes.
 | Éxito / Aviso / Error | `--success` / `--warning` / `--danger` | `#34d399` / `#fbbf24` / `#f87171` |
 
 El rojo rubí es el acento en todos lados: botones, estados activos, bordes
-de foco, el splash, el ícono de bandeja y el isotipo. Cambiar el acento
+de foco, el ícono de bandeja y el isotipo. Cambiar el acento
 desde *Ajustes → Apariencia* se aplica al launcher entero sin reiniciar
 —logo y pantalla de carga incluidos— porque todo cuelga del mismo set de
 variables.
