@@ -4039,9 +4039,13 @@ input:focus, select:focus { outline: none; border-color: var(--accent-primary); 
    instancia que no subió una imagen propia (antes cada una tenía un
    degradé de color distinto generado a partir de su nombre). */
 .instance-icon-default {
-  background: linear-gradient(155deg, #1bd96a, #14a854);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--accent-primary) 30%, transparent), transparent 68%),
+    linear-gradient(160deg, #26272d, #121316);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.94);
 }
+.instance-icon-default > svg:first-child { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); }
 
 .instance-icon-badge {
   position: absolute;
