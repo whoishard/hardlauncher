@@ -80,6 +80,53 @@ pub fn apply_accent(app: &AppHandle, accent: &str) {
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.set_icon(icon);
     }
+    #[cfg(windows)]
+    set_taskbar_icon(app, accent);
+}
+
+/// En Windows `set_icon` solo cambia el ícono chico (barra de título). El de la
+/// barra de tareas y el de Alt+Tab es el "grande" (ICON_BIG) y Tauri no lo
+/// expone, así que se fija con WM_SETICON. Sin esto quedaba el ícono rojo del
+/// ejecutable aunque el tema fuera morado.
+#[cfg(windows)]
+fn set_taskbar_icon(app: &AppHandle, accent: &str) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn CreateIconFromResourceEx(
+            bits: *const u8,
+            size: u32,
+            is_icon: i32,
+            version: u32,
+            cx: i32,
+            cy: i32,
+            flags: u32,
+        ) -> isize;
+        fn SendMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
+    }
+    const WM_SETICON: u32 = 0x0080;
+    const ICON_SMALL: usize = 0;
+    const ICON_BIG: usize = 1;
+
+    let bytes: &[u8] = if accent == "purple" {
+        include_bytes!("../icons/logo-mark-purple.png")
+    } else {
+        include_bytes!("../icons/logo-mark.png")
+    };
+    let Some(main) = app.get_webview_window("main") else { return };
+    let Ok(hwnd) = main.hwnd() else { return };
+    let hwnd = hwnd.0 as isize;
+    // Windows (Vista+) acepta el PNG directamente como recurso de ícono.
+    // SAFETY: `bytes` es 'static y válido; hwnd pertenece a esta ventana.
+    unsafe {
+        let big = CreateIconFromResourceEx(bytes.as_ptr(), bytes.len() as u32, 1, 0x0003_0000, 48, 48, 0);
+        if big != 0 {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, big);
+        }
+        let small = CreateIconFromResourceEx(bytes.as_ptr(), bytes.len() as u32, 1, 0x0003_0000, 16, 16, 0);
+        if small != 0 {
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, small);
+        }
+    }
 }
 
 #[cfg(not(target_os = "linux"))]

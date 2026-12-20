@@ -17,7 +17,7 @@ use crate::state::Core;
 
 pub fn list() -> Value {
     json!([
-        { "id": "caraotamc", "name": "CaraotaMC Network", "host": "144.202.83.124", "port": 4016, "displayHost": "caraotamc.top" },
+        { "id": "diosesmc", "name": "DiosesMC", "host": "diosesmc.net", "port": 25565 },
         { "id": "arefy", "name": "Arefy Network", "host": "arefy.net", "port": 25565 },
         { "id": "universocraft", "name": "Universocraft Network", "host": "mc.universocraft.com", "port": 25565 },
     ])
@@ -120,18 +120,18 @@ mod tests {
 
     #[test]
     fn agrega_sin_duplicar_y_conserva_lo_demas() {
-        let caraota = find("caraotamc").unwrap();
+        let dioses = find("diosesmc").unwrap();
         let arefy = find("arefy").unwrap();
         assert!(find("nada").is_none());
 
-        let (dat, added) = add_server_to_dat(None, &caraota).unwrap();
+        let (dat, added) = add_server_to_dat(None, &dioses).unwrap();
         assert!(added);
-        assert_eq!(names(&dat), [("CaraotaMC Network".to_string(), "144.202.83.124:4016".to_string())]);
-        let (dat, added) = add_server_to_dat(Some(&dat), &caraota).unwrap();
+        assert_eq!(names(&dat), [("DiosesMC".to_string(), "diosesmc.net".to_string())]);
+        let (dat, added) = add_server_to_dat(Some(&dat), &dioses).unwrap();
         assert!(!added);
         let (dat, added) = add_server_to_dat(Some(&dat), &arefy).unwrap();
         assert!(added);
-        assert_eq!(names(&dat).iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["144.202.83.124:4016", "arefy.net"], "25565 va sin puerto");
+        assert_eq!(names(&dat).iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["diosesmc.net", "arefy.net"], "25565 va sin puerto");
 
         // Corrupto → empieza de cero en vez de fallar.
         let (dat, added) = add_server_to_dat(Some(b"basura"), &arefy).unwrap();

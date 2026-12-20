@@ -27,7 +27,7 @@ pub struct RecommendedServer {
 }
 
 pub const RECOMMENDED_SERVERS: [RecommendedServer; 3] = [
-    RecommendedServer { name: "CaraotaMC Network", host: "144.202.83.124", port: 4016 },
+    RecommendedServer { name: "DiosesMC", host: "diosesmc.net", port: 25565 },
     RecommendedServer { name: "Arefy Network", host: "arefy.net", port: 25565 },
     RecommendedServer { name: "Universocraft Network", host: "mc.universocraft.com", port: 25565 },
 ];
@@ -398,7 +398,7 @@ mod tests {
         // cabecera: compound sin nombre + lista "servers" de compounds
         assert_eq!(&nbt[..3], &[10, 0, 0]);
         let text = String::from_utf8_lossy(&nbt);
-        assert!(text.contains("144.202.83.124:4016"));
+        assert!(text.contains("diosesmc.net") && !text.contains("diosesmc.net:25565"));
         assert!(text.contains("arefy.net") && !text.contains("arefy.net:25565"));
     }
 
