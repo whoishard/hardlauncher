@@ -1,6 +1,6 @@
 [package]
 name = "hard-launcher"
-version = "1.2.3"
+version = "1.2.4"
 description = "Hard Launcher"
 authors = ["Hard Launcher <contacto@hardlauncher.app>"]
 license = "ISC"

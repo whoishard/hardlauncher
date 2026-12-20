@@ -17,7 +17,7 @@ use crate::state::Core;
 
 pub fn list() -> Value {
     json!([
-        { "id": "diosesmc", "name": "DiosesMC", "host": "diosesmc.net", "port": 25565 },
+        { "id": "diosesmc", "name": "DiosesMC", "host": "mc.diosesmc.net", "port": 25565 },
         { "id": "arefy", "name": "Arefy Network", "host": "arefy.net", "port": 25565 },
         { "id": "universocraft", "name": "Universocraft Network", "host": "mc.universocraft.com", "port": 25565 },
     ])
@@ -126,12 +126,12 @@ mod tests {
 
         let (dat, added) = add_server_to_dat(None, &dioses).unwrap();
         assert!(added);
-        assert_eq!(names(&dat), [("DiosesMC".to_string(), "diosesmc.net".to_string())]);
+        assert_eq!(names(&dat), [("DiosesMC".to_string(), "mc.diosesmc.net".to_string())]);
         let (dat, added) = add_server_to_dat(Some(&dat), &dioses).unwrap();
         assert!(!added);
         let (dat, added) = add_server_to_dat(Some(&dat), &arefy).unwrap();
         assert!(added);
-        assert_eq!(names(&dat).iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["diosesmc.net", "arefy.net"], "25565 va sin puerto");
+        assert_eq!(names(&dat).iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["mc.diosesmc.net", "arefy.net"], "25565 va sin puerto");
 
         // Corrupto → empieza de cero en vez de fallar.
         let (dat, added) = add_server_to_dat(Some(b"basura"), &arefy).unwrap();
