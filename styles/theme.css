@@ -1239,12 +1239,12 @@ h1, h2, h3, h4 {
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: var(--danger);
+  color: var(--accent-primary-hover);
 }
 .content-row-actions .icon-btn.content-row-update:hover {
-  background: rgba(248, 113, 113, 0.14);
+  background: rgba(var(--accent-rgb), 0.16);
   border-color: transparent;
-  color: var(--danger);
+  color: var(--accent-primary-hover);
 }
 .content-row-actions .icon-btn.content-row-update:disabled { opacity: 0.55; cursor: default; }
 
@@ -1336,8 +1336,8 @@ h1, h2, h3, h4 {
 /* Variante roja del mismo link plano, para "Actualizar todo" al lado de
    Refrescar (mismo par que Modrinth tiene arriba de su lista de mods,
    "Update all"/"Refresh", uno al lado del otro y ambos sin fondo). */
-.content-refresh-link.danger { color: var(--danger); }
-.content-refresh-link.danger:hover { color: #fca5a5; }
+.content-refresh-link.danger { color: var(--accent-primary-hover); }
+.content-refresh-link.danger:hover { color: var(--text-primary); }
 
 /* Variante del link de refrescar cuando va al lado del selector de orden:
    un poco más grande que la de abajo de la lista, para que acompañe el
