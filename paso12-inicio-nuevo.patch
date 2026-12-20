@@ -1,0 +1,715 @@
+From 4d08c846c58df4137c689eeb9255599e39dff0ea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 02:53:16 -0300
+Subject: [PATCH] Inicio: nuevo diseno con retomar, cifras y hotbar de
+ instancias (teclas 1-9)
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0164fbn4hKeQXSvfpC4T6wDa
+---
+ src/renderer/i18n.js            |   6 +
+ src/renderer/views/HomeView.jsx | 351 ++++++++++++++++----------------
+ styles/theme.css                | 254 +++++++++++++++++++++++
+ 3 files changed, 432 insertions(+), 179 deletions(-)
+
+diff --git a/src/renderer/i18n.js b/src/renderer/i18n.js
+index 7a6c8cb..e3321c9 100644
+--- a/src/renderer/i18n.js
++++ b/src/renderer/i18n.js
+@@ -100,6 +100,8 @@ export const translations = {
+     'home.openInstancesFolder': 'Carpeta de instancias',
+     'home.openInstancesFolderHint': 'Abrir en el explorador de archivos',
+     'home.checkUpdates': 'Buscar actualizaciones',
++    'home.yourInstances': 'Tus instancias',
++    'home.emptyHint': 'Crear una te lleva a elegir versión y loader en un minuto.',
+ 
+     'instances.title': 'Instancias',
+     'instances.countOne': 'instancia',
+@@ -822,6 +824,8 @@ export const translations = {
+     'home.openInstancesFolder': 'Instances folder',
+     'home.openInstancesFolderHint': 'Open in file explorer',
+     'home.checkUpdates': 'Check for updates',
++    'home.yourInstances': 'Your instances',
++    'home.emptyHint': 'Creating one takes a minute: pick a version and a loader.',
+ 
+     'instances.title': 'Instances',
+     'instances.countOne': 'instance',
+@@ -1547,6 +1551,8 @@ export const translations = {
+     'home.openInstancesFolder': 'Pasta de instâncias',
+     'home.openInstancesFolderHint': 'Abrir no explorador de arquivos',
+     'home.checkUpdates': 'Buscar atualizações',
++    'home.yourInstances': 'Suas instâncias',
++    'home.emptyHint': 'Criar uma leva um minuto: escolha uma versão e um loader.',
+ 
+     'instances.title': 'Instâncias',
+     'instances.countOne': 'instância',
+diff --git a/src/renderer/views/HomeView.jsx b/src/renderer/views/HomeView.jsx
+index 7e40580..85da9c3 100644
+--- a/src/renderer/views/HomeView.jsx
++++ b/src/renderer/views/HomeView.jsx
+@@ -115,7 +115,9 @@ export default function HomeView() {
+   }, []);
+ 
+   // "Continuar donde quedaste": las 3 últimas jugadas, la más reciente primero.
+-  const recent = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 3);
++  const sorted = [...instances].sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0));
++  const recent = sorted.slice(0, 1);
++  const hotbar = sorted.slice(0, 9);
+   const totalPlaytimeMs = instances.reduce((sum, inst) => sum + (inst.totalPlaytime || 0), 0);
+   // Instancia con más horas jugadas: se muestra como dato extra dentro de la
+   // tarjeta de tiempo jugado (ver home-hero-summary-card más abajo) para
+@@ -127,6 +129,21 @@ export default function HomeView() {
+     null
+   );
+ 
++  // Como en el juego: las teclas 1-9 abren la instancia del casillero.
++  useEffect(() => {
++    function onKey(e) {
++      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
++      const tag = (e.target?.tagName || '').toLowerCase();
++      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
++      if (showCreate) return;
++      const n = Number(e.key);
++      const inst = Number.isInteger(n) && n >= 1 ? hotbar[n - 1] : null;
++      if (inst) navigate(`/instances/${inst.id}`);
++    }
++    window.addEventListener('keydown', onKey);
++    return () => window.removeEventListener('keydown', onKey);
++  });
++
+   function handlePlay(instanceId) {
+     navigate(`/instances/${instanceId}?autoplay=1`);
+   }
+@@ -142,20 +159,23 @@ export default function HomeView() {
+     window.hardLauncher.updater.check();
+   }
+ 
++  const last = recent[0] || null;
++  const favoriteMs = favoriteInstance?.totalPlaytime || 0;
++
+   return (
+-    <div className="home-layout">
+-      <div>
+-        <motion.div
+-          className="home-hero"
+-          initial={{ opacity: 0, y: -10 }}
+-          animate={{ opacity: 1, y: 0 }}
+-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+-        >
+-          <div className="home-hero-content">
+-            <h1 className="home-hero-title">
++    <div className="home-layout hl-home">
++      <motion.section
++        className="hl-stage"
++        initial={{ opacity: 0 }}
++        animate={{ opacity: 1 }}
++        transition={{ duration: 0.35 }}
++      >
++        <div className="hl-stage-main">
++          <div className="hl-stage-greeting">
++            <h1 className="hl-title">
+               {activeAccount ? t('home.welcomeNamed', { name: activeAccount.username }) : t('home.welcome')}
+             </h1>
+-            <p className="home-hero-subtitle">
++            <p className="hl-sub">
+               {activeAccount
+                 ? t('home.connected', {
+                     name: activeAccount.username,
+@@ -163,124 +183,120 @@ export default function HomeView() {
+                   })
+                 : t('home.noAccount')}
+             </p>
+-            <div className="home-hero-actions">
+-              <motion.button
+-                className="btn-primary btn-icon-label"
+-                onClick={() => setShowCreate(true)}
+-                whileHover={{ scale: 1.03 }}
+-                whileTap={{ scale: 0.97 }}
+-              >
+-                <Icon name="plus" size={15} />
+-                {t('home.createInstance')}
+-              </motion.button>
+-              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-block' }}>
+-                <Link to="/explore" className="btn-secondary btn-icon-label">
+-                  <Icon name="compass" size={15} />
+-                  {t('home.exploreMods')}
+-                </Link>
+-              </motion.div>
++          </div>
++        {last ? (
++          <div className="hl-resume">
++            <Link to={`/instances/${last.id}`} className="hl-resume-icon">
++              <InstanceIcon name={last.name} loader={last.loader} icon={last.icon} size={76} />
++            </Link>
++            <Link to={`/instances/${last.id}`} className="hl-resume-text">
++              <span className="hl-resume-kicker">{t('home.continue')}</span>
++              <span className="hl-resume-name">{last.name}</span>
++              <span className="hl-resume-meta">
++                {last.mcVersion} {last.loader}
++                {last.lastPlayed ? ` – ${new Date(last.lastPlayed).toLocaleDateString(t.dateLocale)}` : ` – ${t('home.neverPlayed')}`}
++              </span>
++            </Link>
++            <motion.button
++              type="button"
++              className="btn-primary btn-icon-label hl-resume-play"
++              onClick={() => handlePlay(last.id)}
++              whileHover={{ scale: 1.03 }}
++              whileTap={{ scale: 0.97 }}
++            >
++              <Icon name="play" size={18} />
++              {t('common.play')}
++            </motion.button>
++          </div>
++        ) : (
++          <div className="hl-resume hl-resume-empty">
++            <div className="hl-resume-text">
++              <span className="hl-resume-name">{t('home.emptyInstances')}</span>
++              <span className="hl-resume-meta">{t('home.emptyHint')}</span>
+             </div>
++            <motion.button
++              type="button"
++              className="btn-primary btn-icon-label hl-resume-play"
++              onClick={() => setShowCreate(true)}
++              whileHover={{ scale: 1.03 }}
++              whileTap={{ scale: 0.97 }}
++            >
++              <Icon name="plus" size={16} />
++              {t('home.createInstance')}
++            </motion.button>
+           </div>
+-          <motion.div
+-            className="home-hero-summary"
+-            variants={staggerContainer}
+-            initial="hidden"
+-            animate="show"
+-          >
+-            <motion.div className="home-hero-summary-card" variants={staggerItem}>
+-              <div className="home-hero-summary-top">
+-                <span className="home-hero-summary-icon">
+-                  <Icon name="clock" size={17} />
+-                </span>
+-                <div className="home-hero-summary-top-text">
+-                  <div className="home-hero-stat-value">{formatPlaytimeShort(totalPlaytimeMs, t.lang)}</div>
+-                  <div className="home-hero-stat-label">{t('home.playtime')}</div>
+-                </div>
+-              </div>
+-              {instances.length > 0 && (
++        )}
++
++        <dl className="hl-figures">
++          <div className="hl-figure">
++            <dd>{formatPlaytimeShort(totalPlaytimeMs, t.lang)}</dd>
++            <dt>{t('home.playtime')}</dt>
++          </div>
++          <div className="hl-figure">
++            <dd>{instances.length}</dd>
++            <dt>{t('home.stats.instances')}</dt>
++          </div>
++          <div className="hl-figure hl-figure-wide">
++            <dd title={favoriteMs > 0 ? favoriteInstance.name : undefined}>
++              {favoriteMs > 0 ? favoriteInstance.name : '—'}
++            </dd>
++            <dt>{t('home.favorite')}</dt>
++          </div>
++        </dl>
++        </div>
++          <div className="hl-stage-side">
++          <div className="mc-server-row home-hero-online-server">
++            <div className="mc-server-icon home-hero-online-server-icon">
++              <img src={logoMark} alt="" />
++            </div>
++            <div className="mc-server-info">
++              <div className="mc-server-name">{t('home.stats.online')}</div>
++            </div>
++            <div className="mc-server-meta">
++              <span className="mc-server-players">
++                {onlinePlayers === null ? '—' : onlinePlayers}
++                <Icon name="user" size={13} />
++              </span>
++              <SignalBars
++                ping={onlinePing}
++                loading={onlinePlayers === null && onlinePing === null}
++                showTitle={false}
++              />
++            </div>
++          </div>
++          <div className="home-hero-skin-widget">
++            <img
++              className="home-hero-skin-widget-img"
++              src={skinPreview}
++              alt="Skin de Minecraft"
++              onClick={handleSkinWidgetClick}
++            />
++            <span className="home-hero-skin-chat">
++              {skinEasterEgg ? (
+                 <>
+-                  <div className="home-hero-summary-divider" />
+-                  <div className="home-hero-summary-details">
+-                    <span className="home-hero-summary-detail">
+-                      <Icon name="layers" size={12} />
+-                      {instances.length} {t('home.stats.instances')}
+-                    </span>
+-                    {favoriteInstance && (favoriteInstance.totalPlaytime || 0) > 0 && (
+-                      <span className="home-hero-summary-detail" title={favoriteInstance.name}>
+-                        <Icon name="flame" size={12} />
+-                        <span className="home-hero-summary-detail-text">
+-                          {t('home.favorite')}: {favoriteInstance.name}
+-                        </span>
+-                      </span>
+-                    )}
+-                  </div>
++                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Milagros{' '}
++                  <Icon
++                    name="heart"
++                    size={11}
++                    style={{ display: 'inline', verticalAlign: -1, color: '#ff6b81', fill: 'currentColor' }}
++                  />
++                </>
++              ) : (
++                <>
++                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: Blox Fruits trash.
+                 </>
+               )}
+-            </motion.div>
+-          </motion.div>
+-          <div className="home-hero-stats">
+-            <motion.div
+-              className="mc-server-row home-hero-online-server"
+-              variants={staggerItem}
+-              initial="hidden"
+-              animate="show"
+-            >
+-              <div className="mc-server-icon home-hero-online-server-icon">
+-                <img src={logoMark} alt="" />
+-              </div>
+-              <div className="mc-server-info">
+-                {/* Texto único y corto ("En línea" en vez de "Jugadores en
+-                    línea"/"Hard Launcher" en dos líneas): el logo de al
+-                    lado ya deja claro de qué badge se trata, así que no
+-                    hace falta repetir el nombre del launcher en texto. */}
+-                <div className="mc-server-name">{t('home.stats.online')}</div>
+-              </div>
+-              <div className="mc-server-meta">
+-                <span className="mc-server-players">
+-                  {onlinePlayers === null ? '—' : onlinePlayers}
+-                  <Icon name="user" size={13} />
+-                </span>
+-                {/* showTitle=false: acá no queremos el tooltip con el ping
+-                    en ms que sí tiene sentido en la lista de Multijugador
+-                    (ver MinecraftServerList.jsx) — este badge no representa
+-                    el ping a ningún server real, sino la latencia contra el
+-                    servicio de presencia, así que mostrarlo en un tooltip
+-                    solo genera una pregunta ("77 ms ¿de qué?") sin utilidad. */}
+-                <SignalBars
+-                  ping={onlinePing}
+-                  loading={onlinePlayers === null && onlinePing === null}
+-                  showTitle={false}
+-                />
+-              </div>
+-            </motion.div>
+-            <div className="home-hero-skin-widget">
+-              <img
+-                className="home-hero-skin-widget-img"
+-                src={skinPreview}
+-                alt="Skin de Minecraft"
+-                onClick={handleSkinWidgetClick}
+-              />
+-              <span className="home-hero-skin-chat">
+-                {skinEasterEgg ? (
+-                  <>
+-                    <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Milagros{' '}
+-                    <Icon
+-                      name="heart"
+-                      size={11}
+-                      style={{ display: 'inline', verticalAlign: -1, color: '#ff6b81', fill: 'currentColor' }}
+-                    />
+-                  </>
+-                ) : (
+-                  <>
+-                    <span className="home-hero-skin-chat-name">NoSoyHard</span>: Blox Fruits trash.
+-                  </>
+-                )}
+-              </span>
+-            </div>
++            </span>
+           </div>
+-        </motion.div>
++        </div>
++      </motion.section>
+ 
+-        <div className="home-quick-actions">
++      <div className="hl-bar">
++        <div className="section-heading hl-bar-heading">
++          <Icon name="layers" size={16} />
++          <h3>{t('home.yourInstances')}</h3>
++        </div>
++        <div className="hl-bar-actions">
+           <button type="button" className="home-quick-action" onClick={handleOpenInstancesFolder} disabled={!storage}>
+             <Icon name="folder" size={15} />
+             {t('home.openInstancesFolder')}
+@@ -290,67 +306,44 @@ export default function HomeView() {
+             {t('home.checkUpdates')}
+           </button>
+         </div>
++      </div>
+ 
+-        <div className="section-heading">
+-          <Icon name="layers" size={16} />
+-          <h3>{t('home.continue')}</h3>
+-        </div>
+-        {recent.length === 0 && (
+-          <p style={{ color: 'var(--text-muted)', marginBottom: 18 }}>
+-            {t('home.emptyInstances')}{' '}
+-            <button className="link-btn" onClick={() => setShowCreate(true)}>
+-              {t('home.createFirst')}
+-            </button>
+-            .
+-          </p>
+-        )}
+-        {recent.length > 0 && (
+-          <motion.div
+-            style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 18 }}
+-            variants={staggerContainer}
+-            initial="hidden"
+-            animate="show"
++      <div className="hl-hotbar" role="list">
++        {hotbar.map((inst, i) => (
++          <Link
++            key={inst.id}
++            to={`/instances/${inst.id}`}
++            role="listitem"
++            className={`hl-slot${i === 0 ? ' is-selected' : ''}`}
++            data-name={inst.name}
++            aria-label={inst.name}
+           >
+-            {recent.map((inst) => (
+-              <motion.div
+-                key={inst.id}
+-                className="card jump-back-row"
+-                variants={staggerItem}
+-                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+-              >
+-                <Link to={`/instances/${inst.id}`} className="jump-back-icon">
+-                  <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={44} />
+-                </Link>
+-                <Link to={`/instances/${inst.id}`} style={{ color: 'inherit', textDecoration: 'none', flex: 1, minWidth: 0 }}>
+-                  <div style={{ fontWeight: 600 }}>{inst.name}</div>
+-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+-                    {inst.lastPlayed
+-                      ? t('home.playedOn', { date: new Date(inst.lastPlayed).toLocaleDateString(t.dateLocale) })
+-                      : t('home.neverPlayed')}{' '}
+-                    · {inst.mcVersion} · {inst.loader}
+-                  </div>
+-                </Link>
+-                <motion.button
+-                  className="btn-primary btn-icon-label"
+-                  onClick={() => handlePlay(inst.id)}
+-                  whileHover={{ scale: 1.04 }}
+-                  whileTap={{ scale: 0.96 }}
+-                >
+-                  <Icon name="play" size={18} />
+-                  {t('common.play')}
+-                </motion.button>
+-                <InstanceOptionsMenu instance={inst} onDeleted={refreshInstances} pushToast={pushToast} inline />
+-              </motion.div>
+-            ))}
+-          </motion.div>
++            <InstanceIcon name={inst.name} loader={inst.loader} icon={inst.icon} size={44} radius={4} />
++            <span className="hl-slot-key">{i + 1}</span>
++          </Link>
++        ))}
++        {hotbar.length < 9 && (
++          <button
++            type="button"
++            className="hl-slot hl-slot-new"
++            data-name={t('home.createInstance')}
++            aria-label={t('home.createInstance')}
++            onClick={() => setShowCreate(true)}
++          >
++            <Icon name="plus" size={20} />
++          </button>
+         )}
++        <Link to="/explore" className="hl-explore">
++          <Icon name="compass" size={15} />
++          {t('home.exploreMods')}
++        </Link>
++      </div>
+ 
+-        <div className="section-heading">
+-          <Icon name="globe" size={16} />
+-          <h3>{t('servers.title')}</h3>
+-        </div>
+-        <MinecraftServerList />
++      <div className="section-heading">
++        <Icon name="globe" size={16} />
++        <h3>{t('servers.title')}</h3>
+       </div>
++      <MinecraftServerList />
+ 
+       <AnimatePresence>
+         {showCreate && (
+diff --git a/styles/theme.css b/styles/theme.css
+index a353f07..beb937c 100644
+--- a/styles/theme.css
++++ b/styles/theme.css
+@@ -6457,3 +6457,257 @@ input:focus, select:focus { outline: none; border-color: var(--accent-primary);
+   word-break: break-word;
+ }
+ .import-job-hint { font-size: 11.5px; color: var(--text-muted); margin: 10px 0 0; }
++
++/* ==========================================================================
++   Inicio (rediseño): escenario + retomar + cifras + hotbar
++   Idea: el inicio habla el idioma del juego. La instancia más reciente es
++   lo primero que se ve, y el resto de las instancias viven en una hotbar
++   (casilleros biselados, el seleccionado con marco claro, teclas 1-9).
++   ========================================================================== */
++.hl-home { display: block; }
++
++.hl-stage {
++  position: relative;
++  padding: 26px 30px 0;
++  margin-bottom: 26px;
++  border-radius: var(--radius-lg);
++  border: 1px solid var(--border-subtle);
++  overflow: hidden;
++  background: var(--bg-panel);
++  isolation: isolate;
++}
++/* Cuadrícula de píxeles que se desvanece hacia abajo-izquierda: la única
++   decoración del escenario, tomada de la textura de bloques del juego. */
++.hl-stage::before {
++  content: '';
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  background-image:
++    linear-gradient(to right, color-mix(in srgb, var(--accent-primary) 16%, transparent) 1px, transparent 1px),
++    linear-gradient(to bottom, color-mix(in srgb, var(--accent-primary) 16%, transparent) 1px, transparent 1px);
++  background-size: 28px 28px;
++  -webkit-mask-image: radial-gradient(ellipse 70% 90% at 100% 0%, #000 0%, transparent 72%);
++  mask-image: radial-gradient(ellipse 70% 90% at 100% 0%, #000 0%, transparent 72%);
++}
++
++.hl-stage-top {
++  display: flex;
++  justify-content: space-between;
++  align-items: flex-start;
++  gap: 24px;
++}
++.hl-stage-greeting { min-width: 0; }
++.hl-title {
++  margin: 0;
++  font-size: 34px;
++  line-height: 1.08;
++  font-weight: 800;
++  letter-spacing: -0.03em;
++  max-width: 18ch;
++  text-wrap: balance;
++}
++.hl-sub {
++  margin: 10px 0 0;
++  max-width: 52ch;
++  color: var(--text-secondary);
++  font-size: 14px;
++  line-height: 1.5;
++}
++.hl-stage-side {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-end;
++  gap: 12px;
++  flex-shrink: 0;
++}
++
++.hl-resume {
++  display: flex;
++  align-items: center;
++  gap: 18px;
++  margin-top: 26px;
++  padding: 16px 18px;
++  border-radius: var(--radius-md);
++  background: color-mix(in srgb, var(--bg-app) 72%, transparent);
++  border: 1px solid var(--border-subtle);
++  border-left: 3px solid var(--accent-primary);
++}
++.hl-resume-icon { display: block; flex-shrink: 0; line-height: 0; }
++.hl-resume-text {
++  display: flex;
++  flex-direction: column;
++  gap: 3px;
++  flex: 1;
++  min-width: 0;
++  color: inherit;
++  text-decoration: none;
++}
++.hl-resume-kicker { font-size: 12px; color: var(--text-muted); }
++.hl-resume-name {
++  font-size: 22px;
++  font-weight: 700;
++  letter-spacing: -0.015em;
++  line-height: 1.2;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++.hl-resume-meta { font-size: 13px; color: var(--text-secondary); }
++.hl-resume-play { padding: 12px 26px; font-size: 15px; flex-shrink: 0; }
++.hl-resume-empty { border-left-color: var(--border-subtle); }
++.hl-resume-empty .hl-resume-name { font-size: 18px; white-space: normal; }
++
++/* Cifras: sin tarjetas, solo columnas con una línea fina. Los valores usan
++   la tipografía del juego. */
++.hl-figures {
++  display: flex;
++  margin: 22px 0 0;
++  padding: 0;
++}
++.hl-figure {
++  display: flex;
++  flex-direction: column-reverse;
++  gap: 2px;
++  padding: 14px 28px 16px 0;
++  margin-right: 28px;
++  border-right: 1px solid var(--border-subtle);
++  min-width: 0;
++}
++.hl-figure:last-child { border-right: 0; margin-right: 0; }
++.hl-figure dd {
++  margin: 0;
++  font-family: 'Minecraft', var(--font-main);
++  font-size: 20px;
++  line-height: 1.2;
++  letter-spacing: 0.01em;
++}
++.hl-figure dt { font-size: 12px; color: var(--text-muted); }
++.hl-figure-wide { flex: 1; }
++.hl-figure-wide dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++
++.hl-bar {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  flex-wrap: wrap;
++}
++.hl-bar-heading { margin-bottom: 0; }
++.hl-bar-actions { display: flex; gap: 8px; }
++.hl-bar-actions .home-quick-action { padding: 6px 10px; font-size: 12px; }
++
++/* Hotbar */
++.hl-hotbar {
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 6px;
++  margin: 14px 0 30px;
++}
++.hl-slot {
++  position: relative;
++  display: grid;
++  place-items: center;
++  width: 58px;
++  height: 58px;
++  padding: 0;
++  cursor: pointer;
++  color: var(--text-secondary);
++  background: color-mix(in srgb, var(--bg-app) 85%, #000);
++  border: 3px solid;
++  border-color: #0c0d0f #4a4d57 #4a4d57 #0c0d0f; /* bisel hundido */
++  border-radius: 2px;
++  transition: transform 0.1s ease;
++}
++.hl-slot:hover { background: var(--bg-panel-alt); transform: translateY(-3px); }
++.hl-slot:active { transform: translateY(0); }
++.hl-slot:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
++.hl-slot.is-selected {
++  outline: 3px solid var(--text-primary);
++  outline-offset: 1px;
++  border-radius: 0;
++}
++.hl-slot-key {
++  position: absolute;
++  right: 3px;
++  bottom: 1px;
++  font-family: 'Minecraft', var(--font-main);
++  font-size: 11px;
++  color: var(--text-muted);
++  text-shadow: 1px 1px 0 #000;
++  pointer-events: none;
++}
++.hl-slot-new { border-style: dashed; border-color: var(--border-subtle); background: transparent; }
++.hl-slot-new:hover { color: var(--text-primary); border-color: var(--accent-primary); }
++/* Tooltip estilo inventario */
++.hl-slot::after {
++  content: attr(data-name);
++  position: absolute;
++  left: 50%;
++  bottom: calc(100% + 8px);
++  transform: translateX(-50%);
++  padding: 4px 8px;
++  max-width: 220px;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  font-family: 'Minecraft', var(--font-main);
++  font-size: 13px;
++  color: #fff;
++  background: #100010;
++  border: 2px solid color-mix(in srgb, var(--accent-primary) 55%, #1a001a);
++  opacity: 0;
++  pointer-events: none;
++  z-index: 5;
++}
++.hl-slot:hover::after, .hl-slot:focus-visible::after { opacity: 1; }
++.hl-explore {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  margin-left: 12px;
++  padding: 8px 4px;
++  font-size: 13px;
++  color: var(--text-secondary);
++  text-decoration: none;
++}
++.hl-explore:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
++
++@media (max-width: 900px) {
++  .hl-stage-top { flex-direction: column; }
++  .hl-stage-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
++  .hl-resume { flex-wrap: wrap; }
++  .hl-figure { padding-right: 18px; margin-right: 18px; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .hl-slot { transition: none; }
++  .hl-slot:hover { transform: none; }
++}
++
++/* --- Ajuste de compactación: todo el escenario entra en la ventana mínima
++   (1000x640) sin recortar nada. Dos columnas: saludo/retomar/cifras a la
++   izquierda, "En línea" y la skin a la derecha. --- */
++.hl-stage {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  column-gap: 28px;
++  padding: 22px 26px 0;
++  margin-bottom: 18px;
++}
++.hl-stage-main { min-width: 0; display: flex; flex-direction: column; }
++.hl-stage-side { justify-content: space-between; align-items: flex-end; padding-bottom: 14px; }
++.hl-title { font-size: 30px; max-width: none; }
++.hl-sub { margin-top: 6px; font-size: 13px; }
++.hl-resume { margin-top: 16px; padding: 12px 14px; gap: 14px; }
++.hl-resume-name { font-size: 20px; }
++.hl-resume-play { padding: 10px 22px; }
++.hl-figures { margin-top: 12px; }
++.hl-figure { padding: 10px 24px 12px 0; margin-right: 24px; }
++.hl-figure dd { font-size: 18px; }
++.hl-bar-heading { margin-bottom: 0; }
++.hl-hotbar { margin: 12px 0 22px; }
++@media (max-width: 900px) {
++  .hl-stage { grid-template-columns: minmax(0, 1fr); }
++  .hl-stage-side { flex-direction: row; align-items: flex-end; padding: 12px 0; }
++}
+-- 
+2.43.0
+

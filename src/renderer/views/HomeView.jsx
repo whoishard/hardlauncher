@@ -255,7 +255,7 @@ export default function HomeView() {
             <span className="home-hero-skin-chat">
               {skinEasterEgg ? (
                 <>
-                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Milagros{' '}
+                  <span className="home-hero-skin-chat-name">NoSoyHard</span>: I love you Julieta{' '}
                   <Icon
                     name="heart"
                     size={11}
